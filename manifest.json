@@ -1,0 +1,62 @@
+{
+  "name": "ویس‌نوت آفلاین — یادداشت صوتی TinyASR",
+  "short_name": "ویس‌نوت",
+  "description": "یادداشت‌برداری صوتی، تسک و ریمایندر کاملاً آفلاین و روی دستگاه با موتور تشخیص گفتار TinyASR (فارسی و انگلیسی).",
+  "lang": "fa",
+  "dir": "rtl",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f3f5f9",
+  "theme_color": "#0f766e",
+  "categories": ["productivity", "utilities", "notes"],
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "یادداشت صوتی جدید",
+      "short_name": "ضبط جدید",
+      "url": "./#notes",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "تسک‌ها",
+      "short_name": "تسک‌ها",
+      "url": "./#tasks",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "ریمایندرها",
+      "short_name": "ریمایندرها",
+      "url": "./#reminders",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}

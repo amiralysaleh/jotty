@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ویس‌نوت آفلاین — یادداشت صوتی با TinyASR</title>
+  <meta name="description" content="یادداشت‌برداری صوتی، تسک و ریمایندر کاملاً آفلاین و روی دستگاه با موتور تشخیص گفتار TinyASR (فارسی و انگلیسی) — بدون ارسال هیچ صدایی به اینترنت.">
+  <meta name="theme-color" content="#0f766e" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b1220" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="./icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ویس‌نوت">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+  <!-- آیکون‌های SVG داخلی -->
+  <svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/><path d="M8.5 21h7"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-notes" viewBox="0 0 24 24"><path d="M7.5 3.5h7.5l4.5 4.5V20a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 6.5 20V5A1.5 1.5 0 0 1 8 3.5z"/><path d="M15 3.5V8h4.5"/><path d="M9.5 12.5h5.5M9.5 16h4"/></symbol>
+    <symbol id="i-task" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 1 1 12 0v5.5l1.5 2h-15z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1.1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.09a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M14.5 6.5l3 3"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="M6.5 7l1 13h9l1-13"/><path d="M10 11v5.5M14 11v5.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14.5" rx="2.5"/><path d="M4 10h16M8.5 3.5V7M15.5 3.5V7"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11"/><path d="M7.5 11l4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4"/><path d="M7.5 8L12 3.5 16.5 8"/><path d="M5 19.5h14"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.2 5.2L7 7M17 17l1.8 1.8M18.8 5.2L17 7M7 17l-1.8 1.8"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M3 3l18 18"/><path d="M8.5 15.5a5 5 0 0 1 7 0"/><path d="M5 12a10 10 0 0 1 4-2.4M14.5 10.2A10 10 0 0 1 19 12"/><circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></symbol>
+    <symbol id="i-install" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 6.5v8M9 11.5l3 3 3-3"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M4 10.5v3M8 7v10M12 4v16M16 8v8M20 11v2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7.5 3v5.5c0 4.4-3 8.1-7.5 9.5-4.5-1.4-7.5-5.1-7.5-9.5V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6"/></symbol>
+  </svg>
+
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <img class="brand-logo" src="./icons/icon.svg" alt="" width="36" height="36">
+        <div class="brand-text">
+          <span class="brand-name">ویس‌نوت</span>
+          <span class="brand-sub">یادداشت صوتی آفلاین · TinyASR</span>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="net-chip" class="chip chip-net" title="وضعیت اتصال">آنلاین</span>
+        <button id="install-btn" class="icon-btn" type="button" hidden title="نصب برنامه" aria-label="نصب برنامه">
+          <svg class="ic"><use href="#i-install"></use></svg>
+        </button>
+        <button id="theme-btn" class="icon-btn" type="button" title="تغییر پوسته" aria-label="تغییر پوسته">
+          <svg class="ic"><use href="#i-sun"></use></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav class="sidenav" aria-label="ناوبری اصلی">
+        <button class="nav-item is-active" type="button" data-tab="notes">
+          <svg class="ic"><use href="#i-notes"></use></svg><span>یادداشت‌ها</span>
+        </button>
+        <button class="nav-item" type="button" data-tab="tasks">
+          <svg class="ic"><use href="#i-task"></use></svg><span>تسک‌ها</span><span class="nav-badge" id="badge-tasks" hidden></span>
+        </button>
+        <button class="nav-item" type="button" data-tab="reminders">
+          <svg class="ic"><use href="#i-bell"></use></svg><span>ریمایندرها</span><span class="nav-badge" id="badge-reminders" hidden></span>
+        </button>
+        <button class="nav-item" type="button" data-tab="settings">
+          <svg class="ic"><use href="#i-settings"></use></svg><span>تنظیمات و آفلاین</span>
+        </button>
+        <div class="sidenav-foot">
+          <svg class="ic"><use href="#i-shield"></use></svg>
+          <span>صداها از دستگاه خارج نمی‌شوند</span>
+        </div>
+      </nav>
+
+      <main class="content">
+        <!-- ======================= یادداشت‌ها ======================= -->
+        <section id="panel-notes" class="panel" aria-label="یادداشت‌ها">
+          <h1 class="sr-only">یادداشت‌های صوتی</h1>
+
+          <div id="model-card" class="card model-card">
+            <div id="model-card-body" class="model-card-body">
+              <div class="model-loading"><span class="spinner"></span> در حال بررسی مدل تشخیص گفتار…</div>
+            </div>
+          </div>
+
+          <div class="card recorder-card" id="recorder-card">
+            <div class="rec-head">
+              <div class="rec-head-title">
+                <svg class="ic"><use href="#i-wave"></use></svg>
+                <span>یادداشت صوتی جدید</span>
+              </div>
+              <div id="rec-lang" class="seg seg-sm" role="group" aria-label="زبان تشخیص گفتار"></div>
+            </div>
+
+            <div class="rec-main">
+              <button id="rec-btn" class="rec-btn" type="button" aria-label="شروع ضبط صدا" title="شروع ضبط">
+                <svg class="ic ic-mic"><use href="#i-mic"></use></svg>
+                <svg class="ic ic-stop"><use href="#i-stop"></use></svg>
+                <span class="rec-ring"></span>
+              </button>
+              <div class="rec-side">
+                <div class="rec-status" id="rec-status" aria-live="polite">در حال آماده‌سازی موتور…</div>
+                <div class="rec-timer" id="rec-timer">۰۰:۰۰</div>
+                <div class="rec-meter" aria-hidden="true"><span id="rec-meter-fill"></span></div>
+                <div class="rec-progress" id="rec-progress" hidden>
+                  <div class="bar"><span id="rec-progress-fill"></span></div>
+                  <span class="rec-progress-label" id="rec-progress-label"></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="live-box" id="live-box" hidden>
+              <div class="live-label">
+                <span class="live-dot"></span> متن زنده
+                <span class="live-hint">با توقف ضبط، متن با دقت بالاتر بازبینی می‌شود</span>
+              </div>
+              <div class="live-text" id="live-text" dir="auto"></div>
+            </div>
+
+            <div class="rec-actions">
+              <button id="add-text-note-btn" class="btn btn-ghost" type="button">
+                <svg class="ic"><use href="#i-edit"></use></svg> یادداشت متنی
+              </button>
+              <button id="pick-audio-btn" class="btn btn-ghost" type="button">
+                <svg class="ic"><use href="#i-upload"></use></svg> رونویسی فایل صوتی
+              </button>
+              <input type="file" id="audio-file-input" accept="audio/*,video/*,.wav,.mp3,.m4a,.ogg,.webm,.aac,.flac" hidden>
+            </div>
+            <div class="file-progress" id="file-progress" hidden>
+              <div class="bar"><span id="file-progress-fill"></span></div>
+              <span class="file-progress-label" id="file-progress-label"></span>
+            </div>
+          </div>
+
+          <div class="notes-toolbar">
+            <label class="search-box">
+              <svg class="ic"><use href="#i-search"></use></svg>
+              <input id="note-search" type="search" placeholder="جستجو در یادداشت‌ها، تگ‌ها…" autocomplete="off">
+            </label>
+            <div id="tag-chips" class="chips" aria-label="فیلتر تگ"></div>
+          </div>
+
+          <div id="notes-list" class="list" aria-live="polite"></div>
+        </section>
+
+        <!-- ======================= تسک‌ها ======================= -->
+        <section id="panel-tasks" class="panel" hidden aria-label="تسک‌ها">
+          <div class="panel-head">
+            <h2>تسک‌ها</h2>
+            <p class="panel-sub">کارهای روزانه‌ات را بنویس یا با یک دکمه دیکته کن.</p>
+          </div>
+
+          <div class="card add-card">
+            <div class="add-row">
+              <input id="task-input" class="input" type="text" placeholder="تسک جدید… مثلاً: خرید شارژر" autocomplete="off">
+              <button id="task-mic-btn" class="btn btn-ghost btn-icon-text" type="button" title="دیکته صوتی تسک">
+                <svg class="ic"><use href="#i-mic"></use></svg><span>دیکته</span>
+              </button>
+            </div>
+            <div class="add-row add-row-sub">
+              <select id="task-priority" class="input input-sm" aria-label="اولویت تسک">
+                <option value="normal">اولویت: عادی</option>
+                <option value="important">اولویت: مهم</option>
+                <option value="urgent">اولویت: فوری</option>
+              </select>
+              <button id="task-add-btn" class="btn btn-primary" type="button">
+                <svg class="ic"><use href="#i-plus"></use></svg> افزودن تسک
+              </button>
+            </div>
+          </div>
+
+          <div class="filter-row" id="task-filters" role="tablist" aria-label="فیلتر تسک‌ها">
+            <button class="filter-chip is-active" type="button" data-filter="all">همه</button>
+            <button class="filter-chip" type="button" data-filter="open">باز</button>
+            <button class="filter-chip" type="button" data-filter="done">انجام‌شده</button>
+          </div>
+
+          <div id="tasks-list" class="list" aria-live="polite"></div>
+        </section>
+
+        <!-- ======================= ریمایندرها ======================= -->
+        <section id="panel-reminders" class="panel" hidden aria-label="ریمایندرها">
+          <div class="panel-head">
+            <h2>ریمایندرها</h2>
+            <p class="panel-sub">یادآوری‌ها با تاریخ و ساعت؛ می‌توانی هر کدام را با یک لمس به تقویم گوشی هم اضافه کنی.</p>
+          </div>
+
+          <div class="card notify-card" id="notify-card">
+            <div class="notify-row">
+              <div class="notify-text">
+                <div class="notify-title">اعلان مرورگر</div>
+                <div class="notify-desc" id="notify-status">برای دریافت اعلان هنگام باز بودن برنامه، دسترسی اعلان را فعال کن.</div>
+              </div>
+              <button id="notify-btn" class="btn btn-ghost" type="button">فعال‌سازی</button>
+            </div>
+            <p class="hint">
+              یادآوری: اعلان‌های وب فقط وقتی برنامه باز است (یا در بعضی مرورگرها به‌صورت نصب‌شده تا حدی) نمایش داده می‌شوند و در iPhone Safari برای اعلان پس‌زمینه تضمینی نیستند؛ برای هشدار همیشگی از دکمه «افزودن به تقویم (.ics)» استفاده کن.
+            </p>
+          </div>
+
+          <div class="card add-card">
+            <div class="add-row">
+              <input id="reminder-title" class="input" type="text" placeholder="یادآور جدید… مثلاً: تحویل پروژه" autocomplete="off">
+              <button id="reminder-mic-btn" class="btn btn-ghost btn-icon-text" type="button" title="دیکته صوتی یادآور">
+                <svg class="ic"><use href="#i-mic"></use></svg><span>دیکته</span>
+              </button>
+            </div>
+            <div class="add-row add-row-sub">
+              <label class="date-field">
+                <svg class="ic"><use href="#i-calendar"></use></svg>
+                <input id="reminder-datetime" type="datetime-local" class="input input-sm" aria-label="تاریخ و ساعت یادآور">
+              </label>
+              <button id="reminder-add-btn" class="btn btn-primary" type="button">
+                <svg class="ic"><use href="#i-plus"></use></svg> افزودن یادآور
+              </button>
+            </div>
+            <div class="quick-row" id="reminder-quick">
+              <button class="filter-chip" type="button" data-quick="1h">یک ساعت دیگر</button>
+              <button class="filter-chip" type="button" data-quick="evening">امشب ۲۱:۰۰</button>
+              <button class="filter-chip" type="button" data-quick="tomorrow9">فردا ۹:۰۰</button>
+            </div>
+          </div>
+
+          <div id="reminders-list" class="reminder-groups" aria-live="polite"></div>
+        </section>
+
+        <!-- ======================= تنظیمات ======================= -->
+        <section id="panel-settings" class="panel" hidden aria-label="تنظیمات و آفلاین">
+          <div class="panel-head">
+            <h2>تنظیمات و آفلاین</h2>
+            <p class="panel-sub">مدل‌ها، حافظه، پشتیبان‌گیری و اطلاعات برنامه.</p>
+          </div>
+
+          <div class="card">
+            <div class="card-title">بسته‌های مدل تشخیص گفتار</div>
+            <p class="hint">هر مدل یک‌بار دانلود می‌شود و در حافظه دستگاه می‌ماند؛ بعد از آن همه‌چیز بدون اینترنت کار می‌کند.</p>
+            <div id="settings-models" class="settings-models"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">ذخیره‌سازی دستگاه</div>
+            <div id="storage-info" class="storage-info">در حال محاسبه…</div>
+            <div class="btn-row">
+              <button id="persist-btn" class="btn btn-ghost" type="button">
+                <svg class="ic"><use href="#i-shield"></use></svg> درخواست نگهداری دائمی داده‌ها
+              </button>
+              <button id="refresh-storage-btn" class="btn btn-ghost" type="button">بروزرسانی آمار</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">ضبط و ظاهر</div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-name">ذخیره فایل صوتی یادداشت‌ها</div>
+                <div class="setting-desc">صدای ضبط‌شده (WAV با کیفیت ۱۶ کیلوهرتز) در حافظه دستگاه ذخیره می‌شود تا بتوانی پخشش کنی. اگر خاموش باشد فقط متن ذخیره می‌شود.</div>
+              </div>
+              <label class="switch"><input id="save-audio-toggle" type="checkbox"><span class="slider"></span></label>
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-name">پوسته</div>
+                <div class="setting-desc">روشن، تیره یا هماهنگ با تنظیمات دستگاه.</div>
+              </div>
+              <div class="seg" id="theme-seg" role="group" aria-label="پوسته">
+                <button type="button" data-theme="light">روشن</button>
+                <button type="button" data-theme="dark">تیره</button>
+                <button type="button" data-theme="auto">خودکار</button>
+              </div>
+            </div>
+            <div class="setting-row">
+              <div>
+                <div class="setting-name">پیشنهاد هوشمند محلی</div>
+                <div class="setting-desc">تشخیص ساده و کاملاً آفلاین خطوطی مثل «یادآوری …» یا «تسک …» در یادداشت‌ها (بدون هوش مصنوعی و بدون اینترنت).</div>
+              </div>
+              <label class="switch"><input id="smart-toggle" type="checkbox"><span class="slider"></span></label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">پشتیبان‌گیری و خروجی</div>
+            <div class="btn-row">
+              <button id="export-json-btn" class="btn btn-ghost" type="button">
+                <svg class="ic"><use href="#i-download"></use></svg> خروجی پشتیبان (.json)
+              </button>
+              <button id="import-json-btn" class="btn btn-ghost" type="button">
+                <svg class="ic"><use href="#i-upload"></use></svg> ورود پشتیبان (.json)
+              </button>
+              <button id="export-md-btn" class="btn btn-ghost" type="button">
+                <svg class="ic"><use href="#i-notes"></use></svg> خروجی یادداشت‌ها (.md)
+              </button>
+              <input type="file" id="restore-input" accept="application/json,.json" hidden>
+            </div>
+            <p class="hint">پشتیبان شامل یادداشت‌ها، تسک‌ها، ریمایندرها و تنظیمات است. فایل‌های صوتی ذخیره‌شده در پشتیبان قرار نمی‌گیرند.</p>
+          </div>
+
+          <div class="card">
+            <div class="card-title">درباره و مجوزها</div>
+            <div class="about">
+              <p><strong>ویس‌نوت آفلاین</strong> یک وب‌اپ نصب‌پذیر (PWA) است که تمام تشخیص گفتار را روی دستگاه و بدون ارسال صدا به اینترنت انجام می‌دهد.</p>
+              <ul>
+                <li>موتور تشخیص گفتار: <a href="https://github.com/dkaraush/tinyasr" target="_blank" rel="noopener">dkaraush/tinyasr</a> (وب‌اسمبلی) — مجوز <strong>GPL-3.0-or-later</strong></li>
+                <li>مدل‌های <code>en-fa</code> و <code>fa</code> و <code>tinypar</code>: <a href="https://huggingface.co/TelegramMessenger/TinyASR" target="_blank" rel="noopener">TelegramMessenger/TinyASR</a> — مجوز GPL-3.0</li>
+                <li>تشخیص فعالیت صوتی (VAD): <a href="https://github.com/snakers4/silero-vad" target="_blank" rel="noopener">Silero VAD</a> — مجوز MIT</li>
+                <li>قلم فارسی: <a href="https://github.com/rastikerdar/vazirmatn" target="_blank" rel="noopener">وزیرمتن (Vazirmatn)</a> — مجوز OFL-1.1</li>
+              </ul>
+              <p class="hint">کد این برنامه هم تحت مجوز GPL-3.0 است؛ متن کامل در فایل <code>LICENSE</code> کنار پروژه قرار دارد.</p>
+              <p class="hint">نسخه برنامه: <span id="app-version">۱٫۰٫۰</span></p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <nav class="bottomnav" aria-label="ناوبری اصلی">
+      <button class="nav-item is-active" type="button" data-tab="notes">
+        <svg class="ic"><use href="#i-notes"></use></svg><span>یادداشت‌ها</span>
+      </button>
+      <button class="nav-item" type="button" data-tab="tasks">
+        <svg class="ic"><use href="#i-task"></use></svg><span>تسک‌ها</span><span class="nav-badge" id="badge-tasks-m" hidden></span>
+      </button>
+      <button class="nav-item" type="button" data-tab="reminders">
+        <svg class="ic"><use href="#i-bell"></use></svg><span>ریمایندرها</span><span class="nav-badge" id="badge-reminders-m" hidden></span>
+      </button>
+      <button class="nav-item" type="button" data-tab="settings">
+        <svg class="ic"><use href="#i-settings"></use></svg><span>تنظیمات</span>
+      </button>
+    </nav>
+  </div>
+
+  <div id="toast-wrap" class="toast-wrap" aria-live="polite"></div>
+  <div id="modal-root" class="modal-backdrop" hidden></div>
+
+  <noscript>برای استفاده از این برنامه باید جاوااسکریپت مرورگر فعال باشد.</noscript>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
