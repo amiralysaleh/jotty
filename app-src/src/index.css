@@ -47,16 +47,21 @@ body {
   overflow: hidden;
 }
 
-/* پوستهٔ اپ: همیشه دقیقاً به اندازهٔ ناحیهٔ دید است.
-   --vvh / --vvt را App از visualViewport پر می‌کند تا با باز شدن کیبورد iOS،
-   پوسته به ارتفاع مرئی کوچک شود و اسکرول داخلی سالم بماند. */
+/* پوستهٔ اپ: در حالت عادی (کیبورد بسته) همیشه به چهار لبهٔ فیزیکی صفحه چسبیده است.
+   روی iOS standalone مقدار visualViewport.height حتی با کیبورد بسته چند ده پیکسل
+   کمتر از innerHeight است و اگر پوسته را به آن گره بزنیم تب‌بار از لبهٔ پایین بالا می‌افتد
+   و زیرش نوار خالی می‌ماند. پس فقط وقتی کیبورد واقعاً باز است (کلاس kb-open که App
+   با اختلاف محسوس innerHeight و visualViewport.height می‌گذارد) پوسته به ناحیهٔ مرئی
+   کوچک می‌شود تا فیلد و دکمه‌ها بالای کیبورد بمانند. */
 .app-shell {
   position: fixed;
-  inset-inline: 0;
-  top: var(--vvt, 0px);
-  height: 100dvh;
-  height: var(--vvh, 100dvh);
+  inset: 0;
   overflow: hidden;
+}
+.app-shell.kb-open {
+  bottom: auto;
+  top: var(--vvt, 0px);
+  height: var(--vvh, 100dvh);
 }
 
 /* ظرف اسکرول داخلی: فقط محتوای خودش را اسکرول می‌کند و کش را به سند منتقل نمی‌کند */

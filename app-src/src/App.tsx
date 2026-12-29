@@ -95,28 +95,67 @@ export default function App() {
 
   const [banner, setBanner] = useState<DueBanner | null>(null);
   const bannerQueueRef = useRef<DueBanner[]>([]);
+  const [kbOpen, setKbOpen] = useState(false);
 
-  /* قفل اسکرول اپ‌شل: پوسته را به ناحیهٔ مرئی visualViewport گره می‌زنیم
-     تا روی iOS Safari/PWA با باز شدن کیبورد، فیلد و دکمه‌ها داخل همان ناحیه بمانند
-     و کل سند اسکرول/کش نخورد. */
+  /* قفل اسکرول اپ‌شل + چسبیدن به لبهٔ پایین فیزیکی:
+     در حالت عادی پوسته با inset: 0 دقیقاً تا لبهٔ پایین صفحه کشیده می‌شود (حتی روی iOS standalone
+     که visualViewport.height چند ده پیکسل کمتر از innerHeight برمی‌گرداند و نباید به آن وابسته بود).
+     فقط وقتی کیبورد واقعاً باز است — یعنی اختلاف innerHeight و visualViewport.height بیش از ۱۲۰px
+     و یک فیلد قابل تایپ فوکوس است — کلاس kb-open و --vvh/--vvt اعمال می‌شود تا پوسته به ارتفاع
+     مرئی کوچک شود و فیلد/دکمه بالای کیبورد بماند. با بسته شدن کیبورد متغیرها پاک می‌شوند. */
   useEffect(() => {
     const root = document.documentElement;
+    const KB_MIN_GAP = 120;
+    const isEditable = (el: Element | null) =>
+      !!el &&
+      (el.tagName === "INPUT" ||
+        el.tagName === "TEXTAREA" ||
+        el.tagName === "SELECT" ||
+        (el as HTMLElement).isContentEditable === true);
+
+    const clear = () => {
+      root.style.removeProperty("--vvh");
+      root.style.removeProperty("--vvt");
+      setKbOpen(false);
+    };
+
     const apply = () => {
       const vv = window.visualViewport;
-      const h = vv ? vv.height : window.innerHeight;
-      const top = vv ? vv.offsetTop : 0;
-      root.style.setProperty("--vvh", `${Math.max(1, Math.round(h))}px`);
-      root.style.setProperty("--vvt", `${Math.round(top)}px`);
+      const innerH = window.innerHeight;
+      const vvH = vv ? vv.height : innerH;
+      const gap = innerH - vvH;
+      const open = !!vv && gap > KB_MIN_GAP && isEditable(document.activeElement);
+      if (!open) {
+        clear();
+        return;
+      }
+      root.style.setProperty("--vvh", `${Math.max(1, Math.round(vvH))}px`);
+      root.style.setProperty("--vvt", `${Math.round(vv.offsetTop)}px`);
+      setKbOpen(true);
     };
+
     apply();
-    const vv = window.visualViewport;
+    const onFocusIn = (e: FocusEvent) => {
+      if (isEditable(e.target as Element | null)) apply();
+    };
+    // بعد از بسته شدن کیبورد روی iOS، visualViewport ممکن است با چند صد میلی‌ثانیه تأخیر برگردد
+    const onFocusOut = () => {
+      apply();
+      window.setTimeout(apply, 150);
+      window.setTimeout(apply, 450);
+    };
     window.addEventListener("resize", apply);
     window.addEventListener("orientationchange", apply);
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    const vv = window.visualViewport;
     vv?.addEventListener("resize", apply);
     vv?.addEventListener("scroll", apply);
     return () => {
       window.removeEventListener("resize", apply);
       window.removeEventListener("orientationchange", apply);
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
       vv?.removeEventListener("resize", apply);
       vv?.removeEventListener("scroll", apply);
     };
@@ -777,7 +816,7 @@ export default function App() {
 
   if (!state) {
     return (
-      <div className="app-shell flex items-center justify-center bg-black text-white">
+      <div className={`app-shell flex items-center justify-center bg-black text-white ${kbOpen ? "kb-open" : ""}`}>
         <div className="flex flex-col items-center gap-3">
           <Mascot size={120} state="idle" mood="happy" />
           <div className="font-display text-3xl">Jotty</div>
@@ -789,7 +828,7 @@ export default function App() {
   const modalPack = dlModal ? getPack(dlModal.packId) : undefined;
 
   return (
-    <div className="app-shell flex items-center justify-center sm:bg-[#eeeeee] sm:p-4">
+    <div className={`app-shell flex items-center justify-center sm:bg-[#eeeeee] sm:p-4 ${kbOpen ? "kb-open" : ""}`}>
       <main className="relative flex h-full w-full flex-col overflow-hidden bg-black text-white sm:h-[min(880px,100%)] sm:w-[400px] sm:rounded-[52px] sm:border-[10px] sm:border-[#111] sm:shadow-2xl">
         <div className="relative flex min-h-0 flex-1 flex-col">
           <div className="relative min-h-0 flex-1">
