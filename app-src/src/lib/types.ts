@@ -12,6 +12,8 @@ export interface Note {
   /** seconds of dictation */
   duration: number;
   favorite: boolean;
+  /** سنجاق‌شده به بالای صفحهٔ اصلی — کارت تمام‌عرض */
+  pinned: boolean;
   archived: boolean;
   isList: boolean;
   done: string[];

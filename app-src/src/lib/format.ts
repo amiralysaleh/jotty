@@ -90,6 +90,24 @@ export function when(ts: number) {
   return d.toLocaleDateString("fa-IR", { month: "long", day: "numeric" });
 }
 
+/** تاریخ کوتاه مثل «سه‌شنبه، ۹ دی» برای فوتر کارت‌ها */
+export function shortDate(ts: number) {
+  const d = new Date(ts);
+  try {
+    const parts = new Intl.DateTimeFormat("fa-IR", {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+    }).formatToParts(d);
+    const get = (t: string) => parts.find((p) => p.type === t)?.value || "";
+    const wd = get("weekday");
+    const md = [get("day"), get("month")].filter(Boolean).join(" ");
+    return wd && md ? `${wd}، ${md}` : md || wd || when(ts);
+  } catch {
+    return d.toLocaleDateString("fa-IR", { month: "long", day: "numeric" });
+  }
+}
+
 /** Full date + time, e.g. «۸ دی، ۱۴:۳۰» */
 export function whenFull(ts: number) {
   const d = new Date(ts);
@@ -161,6 +179,7 @@ export const newNote = (p: Partial<Note> = {}): Note => {
     updatedAt: now,
     duration: 0,
     favorite: false,
+    pinned: false,
     archived: false,
     isList: false,
     done: [],

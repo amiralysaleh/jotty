@@ -121,7 +121,8 @@ function normalizeNote(raw: Record<string, unknown>, i: number): Note {
     createdAt,
     updatedAt: toMs(raw.updatedAt, createdAt),
     duration: typeof raw.duration === "number" && Number.isFinite(raw.duration) ? raw.duration : 0,
-    favorite: raw.favorite === true || raw.pinned === true,
+    favorite: raw.favorite === true,
+    pinned: raw.pinned === true,
     archived: raw.archived === true,
     isList: raw.isList === true,
     done: Array.isArray(raw.done) ? (raw.done as unknown[]).map(String) : [],
@@ -496,7 +497,7 @@ export async function clearAllAudio() {
 export function buildBackup(state: AppState) {
   return {
     app: "jotty",
-    appVersion: "2.1.3",
+    appVersion: "2.2.0",
     version: 3,
     exportedAt: new Date().toISOString(),
     data: JSON.parse(JSON.stringify(state)) as AppState,
@@ -541,6 +542,7 @@ export function buildMarkdown(state: AppState) {
     const meta = [`تاریخ: ${new Date(n.createdAt).toLocaleString("fa-IR")}`];
     if (n.reminderAt) meta.push(`یادآور: ${new Date(n.reminderAt).toLocaleString("fa-IR")}`);
     if (n.favorite) meta.push("مهم");
+    if (n.pinned) meta.push("سنجاق‌شده");
     if (n.archived) meta.push("بایگانی");
     out.push(`> ${meta.join(" · ")}`);
     out.push("");
