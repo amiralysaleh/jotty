@@ -1,5 +1,5 @@
-/* Service Worker Jotty v2.4.0
- * - پوستهٔ برنامه (HTML/JS/CSS/فونت/آیکون + WASM و VAD و tinypar) در کش نسخه‌دار «jotty-shell-v2.4.0»
+/* Service Worker Jotty v2.4.1
+ * - پوستهٔ برنامه (HTML/JS/CSS/فونت/آیکون + WASM و VAD و tinypar) در کش نسخه‌دار «jotty-shell-v2.4.1»
  *   نگهداری می‌شود تا برنامه در حالت پرواز هم فوراً و کاملاً آفلاین باز شود.
  * - مدل‌های ~۳۰ مگابایتی در کش جداگانهٔ «tinyasr-models-v1» می‌مانند و به‌روزرسانی برنامه هرگز آن‌ها را پاک نمی‌کند؛
  *   در activate هر کش دیگری (کش‌های نسخه‌های قدیمی) پاک می‌شود.
@@ -8,7 +8,7 @@
  * - هندلرهای push / notificationclick / notificationclose برای اعلان‌ها و اتصال آینده به سرور پوش آماده‌اند.
  */
 
-const VERSION = "2.4.0";
+const VERSION = "2.4.1";
 const SHELL_PREFIX = "jotty-shell-";
 const SHELL_CACHE = SHELL_PREFIX + "v" + VERSION;
 // کش مدل‌ها عمداً نسخه‌دار نیست تا به‌روزرسانی‌های بعدی برنامه آن را دست نزنند
@@ -16,8 +16,8 @@ const MODEL_CACHE = "tinyasr-models-v1";
 
 const PRECACHE = [
   "./",
-  "./assets/index-Bm4HlJR3.js",
-  "./assets/index-EAhXyoKQ.css",
+  "./assets/index-BU3t1kQe.css",
+  "./assets/index-BfmynuM5.js",
   "./assets/lalezar-arabic-400-normal-jqFRSqPh.woff2",
   "./assets/lalezar-extra-400-normal-Ypaw7umD.woff2",
   "./assets/lalezar-latin-400-normal-CF21JJdm.woff2",

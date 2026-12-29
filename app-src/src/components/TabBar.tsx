@@ -20,7 +20,8 @@ export default function TabBar({ tab, onChange, taskBadge = 0, reminderBadge = 0
   return (
     <nav
       aria-label="بخش‌های Jotty"
-      className="relative z-20 flex flex-none items-stretch justify-around border-t border-white/10 bg-[#0d0d0d]"
+      data-tabbar="true"
+      className="tabbar relative z-30 flex flex-none items-stretch justify-around border-t border-white/10 bg-[#0d0d0d]"
       style={{ paddingBottom: "var(--sab)" }}
     >
       {ITEMS.map(({ id, label, icon: Icon }) => {

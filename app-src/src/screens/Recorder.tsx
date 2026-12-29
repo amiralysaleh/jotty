@@ -238,7 +238,7 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
 
   return (
     <div
-      className="rise absolute inset-0 z-20 flex flex-col bg-black"
+      className="rise absolute inset-0 z-30 flex flex-col bg-black"
       style={{
         paddingTop: "calc(var(--sat) + 16px)",
         paddingBottom: "calc(var(--sab) + 16px)",

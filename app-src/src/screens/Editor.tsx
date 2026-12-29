@@ -118,10 +118,14 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
   const reminderTitle = note.title.trim() || autoTitle(note.body) || "یادآور";
 
   return (
-    <div className="slide absolute inset-0 z-10 flex flex-col text-[#1c1a12]" style={{ background: tone.paper }}>
+    <div className="slide absolute inset-0 z-10 flex flex-col overflow-hidden text-[#1c1a12]" style={{ background: tone.paper }}>
+      {/* هدر ویرایشگر: پس‌زمینهٔ غیرشفاف هم‌رنگ کاغذ یادداشت تا متن/عنوان موقع اسکرول
+          پشت دکمه‌ها قاطی و ناخوانا نشود. */}
       <div
-        className="flex items-center gap-2 px-4 pb-1"
+        data-editor-header
+        className="relative z-20 flex shrink-0 items-center gap-2 border-b border-black/[0.07] px-4 pb-2"
         style={{
+          background: tone.paper,
           paddingTop: "calc(var(--sat) + 10px)",
           paddingLeft: "calc(1rem + var(--sal))",
           paddingRight: "calc(1rem + var(--sar))",
@@ -158,8 +162,13 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
       </div>
 
       <div
-        data-scroll="editor" className="no-scrollbar scroll-y scroll-fill pt-4 pb-6"
-        style={{ paddingLeft: "calc(1.5rem + var(--sal))", paddingRight: "calc(1.5rem + var(--sar))" }}
+        data-scroll="editor" className="no-scrollbar scroll-y scroll-fill relative z-0 pt-4 pb-6"
+        style={{
+          paddingLeft: "calc(1.5rem + var(--sal))",
+          paddingRight: "calc(1.5rem + var(--sar))",
+          scrollPaddingTop: "20px",
+          scrollPaddingBottom: "24px",
+        }}
       >
         <div className="flex items-center gap-2 text-xs text-black/50">
           <span className="grid size-10 place-items-center rounded-xl" style={{ background: tone.bg, color: tone.ink }}>
@@ -177,7 +186,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
           rows={1}
           placeholder="عنوان"
           aria-label="عنوان"
-          className="font-display field-sizing-content mt-4 w-full resize-none bg-transparent text-[42px] leading-[1.3] outline-none placeholder:text-black/25"
+          className="font-display field-sizing-content mt-4 w-full scroll-mt-4 resize-none bg-transparent text-[42px] leading-[1.3] outline-none placeholder:text-black/25"
         />
 
         <div className="no-scrollbar scroll-x mb-4 flex gap-2">
@@ -255,7 +264,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
             placeholder="بنویس یا دکمهٔ میکروفون رو بزن…"
             aria-label="متن یادداشت"
             style={{ fontSize: SIZES[size] }}
-            className="field-sizing-content min-h-56 w-full resize-none bg-transparent leading-[2.1] outline-none placeholder:text-black/30"
+            className="field-sizing-content min-h-56 w-full scroll-mt-4 resize-none bg-transparent leading-[2.1] outline-none placeholder:text-black/30"
           />
         ) : note.isList ? (
           <ul className="space-y-2" style={{ fontSize: SIZES[size] }}>
@@ -315,8 +324,11 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
         )}
       </div>
 
+      {/* نوار ابزار پایین: چسبیده به لبهٔ پایین صفحه؛ هنگام باز بودن کیبورد دقیقاً بالای کیبورد
+          (چون --sab در حالت kb-open صفر می‌شود و TabBar هم نه رندر می‌شود نه دیده می‌شود). */}
       <div
-        className="rounded-t-[32px] bg-black px-4 pt-3 text-white"
+        data-editor-toolbar
+        className="relative z-20 flex-none shrink-0 rounded-t-[32px] bg-black px-4 pt-3 text-white"
         style={{ paddingBottom: "calc(var(--sab) + 14px)" }}
       >
         <div className="flex items-center justify-between gap-1">

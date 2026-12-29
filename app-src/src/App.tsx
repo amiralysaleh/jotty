@@ -116,6 +116,8 @@ export default function App() {
     const clear = () => {
       root.style.removeProperty("--vvh");
       root.style.removeProperty("--vvt");
+      root.classList.remove("kb-open");
+      document.body.classList.remove("kb-open");
       setKbOpen(false);
     };
 
@@ -131,6 +133,8 @@ export default function App() {
       }
       root.style.setProperty("--vvh", `${Math.max(1, Math.round(vvH))}px`);
       root.style.setProperty("--vvt", `${Math.round(vv.offsetTop)}px`);
+      root.classList.add("kb-open");
+      document.body.classList.add("kb-open");
       setKbOpen(true);
     };
 
@@ -887,12 +891,16 @@ export default function App() {
             )}
           </div>
 
-          <TabBar
-            tab={tab}
-            onChange={setTab}
-            taskBadge={pendingTaskCount}
-            reminderBadge={overdueReminderCount}
-          />
+          {/* TabBar فقط در نمای تب‌های اصلی (یادداشت‌ها/کارها/یادآورها) رندر می‌شود؛
+              در ویرایشگر و ضبط‌گیر نه — و هنگام باز بودن کیبورد هم با CSS مخفی می‌شود. */}
+          {!openNote && !recorder && (
+            <TabBar
+              tab={tab}
+              onChange={setTab}
+              taskBadge={pendingTaskCount}
+              reminderBadge={overdueReminderCount}
+            />
+          )}
         </div>
 
         {openNote && (
@@ -1016,6 +1024,14 @@ export default function App() {
             </div>
           </div>
         )}
+
+        {/* لایهٔ ریشهٔ شیت‌ها/مودال‌ها: بالاتر از همه (TabBar، ویرایشگر، توست‌ها) و بیرون از
+            stacking context محدودشده؛ Portalها (Sheet، ReminderSheet، منوی کارت، تنظیمات،
+            راهنمای نصب و دانلود مدل) داخل این لایه رندر می‌شوند. */}
+        <div
+          id="overlay-root"
+          className="pointer-events-none absolute inset-0 z-[80]"
+        />
 
         {msg && (
           <div

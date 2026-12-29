@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { Download, LoaderCircle, Upload, X } from "lucide-react";
 import Mascot from "./Mascot";
+import Portal from "./Portal";
 import { fa, formatMB } from "../lib/format";
 import { progressLabel, type ModelPack } from "../lib/tinyasr";
 import type { DownloadState } from "../lib/types";
@@ -25,8 +26,9 @@ export default function ModelDownloadModal({ pack, dl, onStart, onClose, onImpor
   const mascotState = error ? "blocked" : done ? "done" : busy ? (loading ? "thinking" : "working") : "idle";
 
   return (
+    <Portal>
     <div
-      className="absolute inset-0 z-40 flex items-center justify-center bg-black/85 p-5 backdrop-blur-[2px]"
+      className="pointer-events-auto absolute inset-0 z-[95] flex items-center justify-center bg-black/85 p-5 backdrop-blur-[2px]"
       style={{ paddingTop: "calc(var(--sat) + 20px)", paddingBottom: "calc(var(--sab) + 20px)" }}
       role="dialog"
       aria-modal="true"
@@ -112,5 +114,6 @@ export default function ModelDownloadModal({ pack, dl, onStart, onClose, onImpor
         )}
       </div>
     </div>
+    </Portal>
   );
 }
