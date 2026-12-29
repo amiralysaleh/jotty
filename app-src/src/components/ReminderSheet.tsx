@@ -40,28 +40,34 @@ export default function ReminderSheet({ body = "", initialAt, onSave, onClose }:
         aria-label="تاریخ و ساعت یادآور"
         value={value}
         onChange={(e) => setValue(e.target.value)}
-        className="mt-4 w-full rounded-2xl bg-black px-4 py-3 text-base text-white outline-none [color-scheme:dark]"
+        className="glass-field mt-4 w-full rounded-2xl px-4 py-3 text-base text-white outline-none [color-scheme:dark]"
       />
 
       <div className="no-scrollbar scroll-x -mx-1 mt-3 flex gap-2 px-1">
         <button
           type="button"
           onClick={() => quick(now + 3600000)}
-          className="shrink-0 rounded-full border border-white/15 px-3 py-1.5 text-xs text-white/70"
+          className={`glass-chip shrink-0 rounded-full px-3 py-1.5 text-xs ${
+            value === toLocalInput(now + 3600000) ? "glass-chip-active font-bold" : ""
+          }`}
         >
           ۱ ساعت دیگر
         </button>
         <button
           type="button"
           onClick={() => quick(tonight)}
-          className="shrink-0 rounded-full border border-white/15 px-3 py-1.5 text-xs text-white/70"
+          className={`glass-chip shrink-0 rounded-full px-3 py-1.5 text-xs ${
+            value === toLocalInput(tonight) ? "glass-chip-active font-bold" : ""
+          }`}
         >
           امشب ۲۱:۰۰
         </button>
         <button
           type="button"
           onClick={() => quick(tomorrow)}
-          className="shrink-0 rounded-full border border-white/15 px-3 py-1.5 text-xs text-white/70"
+          className={`glass-chip shrink-0 rounded-full px-3 py-1.5 text-xs ${
+            value === toLocalInput(tomorrow) ? "glass-chip-active font-bold" : ""
+          }`}
         >
           فردا ۹:۰۰
         </button>

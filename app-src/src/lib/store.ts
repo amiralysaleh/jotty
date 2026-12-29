@@ -497,7 +497,7 @@ export async function clearAllAudio() {
 export function buildBackup(state: AppState) {
   return {
     app: "jotty",
-    appVersion: "2.2.0",
+    appVersion: "2.3.0",
     version: 3,
     exportedAt: new Date().toISOString(),
     data: JSON.parse(JSON.stringify(state)) as AppState,

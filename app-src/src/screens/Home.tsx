@@ -470,58 +470,68 @@ export default function Home({ notes, onOpen, onRecord, onType, onSettings, onUp
 
   return (
     <div className="relative flex h-full min-h-0 flex-col">
-      <div className="safe-px flex-none" style={{ paddingTop: "calc(var(--sat) + 14px)" }}>
-        <header className="flex items-center gap-2">
-          <button onClick={() => setCheer(true)} aria-label="سلام به مسکات">
-            <Mascot size={76} state={mascotState} mood={cheer || (q && shown.length) ? "happy" : "neutral"} follow />
-          </button>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-extrabold">یادداشت‌های من</h1>
-            <p className="text-xs text-white/45">{fa(active.length)} یادداشت</p>
-          </div>
-          <button onClick={onSettings} className="btn-round bg-[#171717]" aria-label="تنظیمات">
-            <Settings2 size={20} />
-          </button>
-        </header>
+      {/* هالهٔ محیطی نرم پشت بالای صفحه تا شیشه رنگ بگیرد */}
+      <div className="glass-ambient absolute inset-x-0 top-0 z-0 h-72" aria-hidden />
 
-        <label className="mt-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-[#171717] px-4 py-3.5 focus-within:border-[#f8a01c]">
-          <Search size={20} className="text-white/50" />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="جستجو در حرف‌هات…"
-            className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-white/40"
-          />
-          {q && (
-            <button onClick={() => setQ("")} aria-label="پاک کردن جستجو">
-              <X size={18} />
+      <div data-scroll="notes" className="no-scrollbar scroll-y scroll-fill pt-0 pb-40">
+        <div className="safe-px" style={{ paddingTop: "calc(var(--sat) + 14px)" }}>
+          <header className="flex items-center gap-2">
+            <button onClick={() => setCheer(true)} aria-label="سلام به مسکات">
+              <Mascot size={76} state={mascotState} mood={cheer || (q && shown.length) ? "happy" : "neutral"} follow />
             </button>
-          )}
-        </label>
-
-        <div className="no-scrollbar scroll-x -mx-5 mt-4 flex gap-2 px-5">
-          {chips.map(([key, label, count]) => (
-            <button
-              key={key}
-              data-filter={key}
-              onClick={() => setFilter(key)}
-              aria-pressed={filter === key}
-              className={`flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm transition ${
-                filter === key ? "border-white bg-white text-black" : "border-white/20 text-white/60"
-              }`}
-            >
-              {label}
-              {count !== undefined && (
-                <span className={`rounded-full px-2 text-xs ${filter === key ? "bg-black/10" : "bg-white/10"}`}>
-                  {fa(count)}
-                </span>
-              )}
+            <div className="min-w-0 flex-1">
+              <h1 className="text-2xl font-extrabold">یادداشت‌های من</h1>
+              <p className="text-xs text-white/45">{fa(active.length)} یادداشت</p>
+            </div>
+            <button onClick={onSettings} className="btn-round glass-chip" aria-label="تنظیمات">
+              <Settings2 size={20} />
             </button>
-          ))}
+          </header>
         </div>
-      </div>
 
-      <div data-scroll="notes" className="no-scrollbar scroll-y scroll-fill safe-px pt-4 pb-40">
+        {/* نوار شیشه‌ای چسبان: کارت‌های رنگی از پشت جستجو و چیپ‌ها اسکرول می‌کنند */}
+        <div className="glass-bar safe-px z-30 pb-1">
+          <label
+            data-glass="home-search"
+            className="glass-field flex items-center gap-3 rounded-full px-4 py-3.5"
+          >
+            <Search size={20} className="shrink-0 text-white/55" />
+            <input
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="جستجو در حرف‌هات…"
+              className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-white/40"
+            />
+            {q && (
+              <button onClick={() => setQ("")} aria-label="پاک کردن جستجو">
+                <X size={18} />
+              </button>
+            )}
+          </label>
+
+          <div className="no-scrollbar scroll-x -mx-5 mt-3 flex gap-2 px-5 pb-1">
+            {chips.map(([key, label, count]) => (
+              <button
+                key={key}
+                data-filter={key}
+                onClick={() => setFilter(key)}
+                aria-pressed={filter === key}
+                className={`glass-chip flex shrink-0 items-center gap-2 rounded-full px-4 py-2 text-sm ${
+                  filter === key ? "glass-chip-active font-bold" : ""
+                }`}
+              >
+                {label}
+                {count !== undefined && (
+                  <span className={`rounded-full px-2 text-xs ${filter === key ? "bg-black/10" : "bg-white/10"}`}>
+                    {fa(count)}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="safe-px pt-4">
         {emptyAll && (
           <div className="mt-12 flex flex-col items-center text-center">
             <Mascot size={112} state="waiting" mood="happy" follow />
@@ -582,11 +592,12 @@ export default function Home({ notes, onOpen, onRecord, onType, onSettings, onUp
             {q ? "چیزی با این عبارت پیدا نشد." : filter === "archived" ? "بایگانی خالی است." : "چیزی این‌جا نیست."}
           </p>
         )}
+        </div>
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-black via-black/85 to-transparent pt-10 pb-4">
         <div
-          className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/10 bg-white/10 p-2 backdrop-blur-xl"
+          className="glass-surface pointer-events-auto flex items-center gap-2 rounded-full p-2"
           dir="ltr"
         >
           <button onClick={onType} className="btn-round size-14! bg-black" aria-label="یادداشت تایپی">
