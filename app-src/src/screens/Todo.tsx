@@ -219,7 +219,7 @@ export default function Todo({
 
   return (
     <div className="relative flex h-full min-h-0 flex-col">
-      <div className="no-scrollbar safe-px h-full overflow-y-auto pb-12" style={{ paddingTop: "calc(var(--sat) + 14px)" }}>
+      <div className="safe-px flex-none" style={{ paddingTop: "calc(var(--sat) + 14px)" }}>
         <header className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-extrabold">کارها</h1>
@@ -253,8 +253,10 @@ export default function Todo({
             <Mic size={20} />
           </button>
         </form>
+      </div>
 
-        <section className="mt-5">
+      <div data-scroll="todo" className="no-scrollbar scroll-y scroll-fill safe-px pt-5 pb-12">
+        <section className="mt-5 first:mt-0">
           <h2 className="mb-2 flex items-center gap-2 text-xs font-medium text-white/45">
             <ListChecks size={14} />
             در انتظار

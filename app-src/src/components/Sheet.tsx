@@ -19,7 +19,7 @@ export default function Sheet({ label, onClose, children, className }: Props) {
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className={`rise no-scrollbar max-h-full w-full overflow-y-auto rounded-t-[32px] bg-[#1b1b1b] p-6 ${className || ""}`}
+        className={`rise no-scrollbar scroll-y max-h-full w-full rounded-t-[32px] bg-[#1b1b1b] p-6 ${className || ""}`}
         style={{ paddingBottom: "calc(var(--sab) + 1.5rem)" }}
         onClick={(e) => e.stopPropagation()}
       >

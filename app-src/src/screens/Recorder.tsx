@@ -289,7 +289,7 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
 
       <div
         ref={boxRef}
-        className="no-scrollbar mt-3 min-h-0 flex-1 overflow-y-auto rounded-[28px] bg-[#F8F0D2] p-5 text-[#211c0a]"
+        className="no-scrollbar scroll-y scroll-fill mt-3 rounded-[28px] bg-[#F8F0D2] p-5 text-[#211c0a]"
       >
         {err && (
           <div role="alert" className="mb-4 rounded-2xl bg-[#f8a01c] p-4 text-sm leading-7 text-black">

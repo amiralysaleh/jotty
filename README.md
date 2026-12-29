@@ -34,7 +34,8 @@
 
 ### نصب و آفلاین
 - **راهنمای نصب خودکار** در اولین باز شدن (وقتی نصب نشده): iOS (مراحل Share ← Add to Home Screen)، اندروید (دکمهٔ نصب بومی در صورت وجود، وگرنه مراحل منو)، دسکتاپ — با «الان نه» و «دیگه نشون نده»
-- **Service Worker** با کش `jotty-shell-v2.1.0` که همهٔ دارایی‌ها (JS/CSS، فونت‌های Vazirmatn و Lalezar، آیکون‌ها، WASM، VAD، tinypar) را پیش‌ذخیره می‌کند؛ کش مدل‌ها (`tinyasr-models-v1`) هرگز با به‌روزرسانی برنامه پاک نمی‌شود و هر کش قدیمی دیگری در `activate` پاک می‌شود. `index.html` و `manifest.json` با network-first/fallback کش می‌آیند.
+- **Service Worker** با کش `jotty-shell-v2.1.1` که همهٔ دارایی‌ها (JS/CSS، فونت‌های Vazirmatn و Lalezar، آیکون‌ها، WASM، VAD، tinypar) را پیش‌ذخیره می‌کند؛ کش مدل‌ها (`tinyasr-models-v1`) هرگز با به‌روزرسانی برنامه پاک نمی‌شود و هر کش قدیمی دیگری در `activate` پاک می‌شود. `index.html` و `manifest.json` با network-first/fallback کش می‌آیند.
+- **قفل اسکرول اپ‌شل (۲٫۱٫۱):** سند و بدنهٔ برنامه (`html/body/#root`) قفل‌اند (`position: fixed` + `overflow: hidden` + `overscroll-behavior: none`) و پوسته با `visualViewport` روی ارتفاع مرئی می‌ماند؛ فقط کانتینرهای داخلی (لیست یادداشت‌ها/کارها/یادآورها، ویرایشگر، ضبط‌گیر، شیت‌ها و نوار افقی چیپ‌ها) اسکرول می‌شوند تا هدر، تب‌بار و دک شناور ثابت بمانند — بدون کش شدن کل صفحه در iOS Safari/PWA.
 - همهٔ مسیرها نسبی (`./`) برای زیرمسیر `/jotty/` گیت‌هاب پیجز
 
 ## 🏗️ ساختار پروژه

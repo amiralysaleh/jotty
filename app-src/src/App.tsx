@@ -96,6 +96,32 @@ export default function App() {
   const [banner, setBanner] = useState<DueBanner | null>(null);
   const bannerQueueRef = useRef<DueBanner[]>([]);
 
+  /* قفل اسکرول اپ‌شل: پوسته را به ناحیهٔ مرئی visualViewport گره می‌زنیم
+     تا روی iOS Safari/PWA با باز شدن کیبورد، فیلد و دکمه‌ها داخل همان ناحیه بمانند
+     و کل سند اسکرول/کش نخورد. */
+  useEffect(() => {
+    const root = document.documentElement;
+    const apply = () => {
+      const vv = window.visualViewport;
+      const h = vv ? vv.height : window.innerHeight;
+      const top = vv ? vv.offsetTop : 0;
+      root.style.setProperty("--vvh", `${Math.max(1, Math.round(h))}px`);
+      root.style.setProperty("--vvt", `${Math.round(top)}px`);
+    };
+    apply();
+    const vv = window.visualViewport;
+    window.addEventListener("resize", apply);
+    window.addEventListener("orientationchange", apply);
+    vv?.addEventListener("resize", apply);
+    vv?.addEventListener("scroll", apply);
+    return () => {
+      window.removeEventListener("resize", apply);
+      window.removeEventListener("orientationchange", apply);
+      vv?.removeEventListener("resize", apply);
+      vv?.removeEventListener("scroll", apply);
+    };
+  }, []);
+
   const toast = useCallback((text: string, undo?: () => void, celebrate?: boolean) => {
     setMsg({ text, undo, celebrate });
     window.clearTimeout(msgTimer.current);
@@ -751,7 +777,7 @@ export default function App() {
 
   if (!state) {
     return (
-      <div className="flex h-dvh items-center justify-center bg-black text-white">
+      <div className="app-shell flex items-center justify-center bg-black text-white">
         <div className="flex flex-col items-center gap-3">
           <Mascot size={120} state="idle" mood="happy" />
           <div className="font-display text-3xl">Jotty</div>
@@ -763,7 +789,7 @@ export default function App() {
   const modalPack = dlModal ? getPack(dlModal.packId) : undefined;
 
   return (
-    <div className="flex h-dvh items-center justify-center overflow-hidden sm:bg-[#eeeeee] sm:p-4">
+    <div className="app-shell flex items-center justify-center sm:bg-[#eeeeee] sm:p-4">
       <main className="relative flex h-full w-full flex-col overflow-hidden bg-black text-white sm:h-[min(880px,100%)] sm:w-[400px] sm:rounded-[52px] sm:border-[10px] sm:border-[#111] sm:shadow-2xl">
         <div className="relative flex min-h-0 flex-1 flex-col">
           <div className="relative min-h-0 flex-1">

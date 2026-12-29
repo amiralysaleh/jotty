@@ -158,7 +158,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
       </div>
 
       <div
-        className="no-scrollbar min-h-0 flex-1 overflow-y-auto pt-4 pb-6"
+        data-scroll="editor" className="no-scrollbar scroll-y scroll-fill pt-4 pb-6"
         style={{ paddingLeft: "calc(1.5rem + var(--sal))", paddingRight: "calc(1.5rem + var(--sar))" }}
       >
         <div className="flex items-center gap-2 text-xs text-black/50">
@@ -180,7 +180,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
           className="font-display field-sizing-content mt-4 w-full resize-none bg-transparent text-[42px] leading-[1.3] outline-none placeholder:text-black/25"
         />
 
-        <div className="no-scrollbar mb-4 flex gap-2 overflow-x-auto">
+        <div className="no-scrollbar scroll-x mb-4 flex gap-2">
           {(Object.entries(CATEGORIES) as [Category, string][]).map(([k, label]) => (
             <button
               key={k}

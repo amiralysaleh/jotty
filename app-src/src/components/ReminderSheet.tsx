@@ -43,7 +43,7 @@ export default function ReminderSheet({ body = "", initialAt, onSave, onClose }:
         className="mt-4 w-full rounded-2xl bg-black px-4 py-3 text-base text-white outline-none [color-scheme:dark]"
       />
 
-      <div className="no-scrollbar -mx-1 mt-3 flex gap-2 overflow-x-auto px-1">
+      <div className="no-scrollbar scroll-x -mx-1 mt-3 flex gap-2 px-1">
         <button
           type="button"
           onClick={() => quick(now + 3600000)}

@@ -235,7 +235,7 @@ export default function Home({ notes, onOpen, onRecord, onType, onSettings, onUp
 
   return (
     <div className="relative flex h-full min-h-0 flex-col">
-      <div className="no-scrollbar safe-px h-full overflow-y-auto pb-40" style={{ paddingTop: "calc(var(--sat) + 14px)" }}>
+      <div className="safe-px flex-none" style={{ paddingTop: "calc(var(--sat) + 14px)" }}>
         <header className="flex items-center gap-2">
           <button onClick={() => setCheer(true)} aria-label="سلام به مسکات">
             <Mascot size={76} state={mascotState} mood={cheer || (q && shown.length) ? "happy" : "neutral"} follow />
@@ -264,7 +264,7 @@ export default function Home({ notes, onOpen, onRecord, onType, onSettings, onUp
           )}
         </label>
 
-        <div className="no-scrollbar -mx-5 mt-4 flex gap-2 overflow-x-auto px-5">
+        <div className="no-scrollbar scroll-x -mx-5 mt-4 flex gap-2 px-5">
           {chips.map(([key, label, count]) => (
             <button
               key={key}
@@ -284,7 +284,9 @@ export default function Home({ notes, onOpen, onRecord, onType, onSettings, onUp
             </button>
           ))}
         </div>
+      </div>
 
+      <div data-scroll="notes" className="no-scrollbar scroll-y scroll-fill safe-px pt-4 pb-40">
         {emptyAll && (
           <div className="mt-12 flex flex-col items-center text-center">
             <Mascot size={112} state="waiting" mood="happy" follow />
@@ -296,7 +298,7 @@ export default function Home({ notes, onOpen, onRecord, onType, onSettings, onUp
         )}
 
         {groups.map((g) => (
-          <section key={g.label} className="mt-5">
+          <section key={g.label} className="mt-5 first:mt-0">
             <h2 className="mb-2 text-xs font-medium text-white/40">{g.label}</h2>
             <ul className="space-y-3">
               {g.items.map((n) => (

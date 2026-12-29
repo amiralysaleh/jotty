@@ -32,7 +32,7 @@ export default function ModelDownloadModal({ pack, dl, onStart, onClose, onImpor
       aria-modal="true"
       aria-label="دانلود بستهٔ صوتی اولیه"
     >
-      <div className="pop relative w-full max-w-sm rounded-[28px] border border-white/10 bg-[#171717] p-6 text-center shadow-2xl">
+      <div className="pop scroll-y relative max-h-full w-full max-w-sm rounded-[28px] border border-white/10 bg-[#171717] p-6 text-center shadow-2xl">
         <button
           onClick={onClose}
           aria-label="بستن"

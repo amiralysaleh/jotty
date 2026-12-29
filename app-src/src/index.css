@@ -13,6 +13,15 @@
   --font-display: "Lalezar", "Vazirmatn Variable", sans-serif;
 }
 
+/* ---------- قفل اسکرول سطح سند (App Shell) ----------
+   سند هرگز اسکرول/کش نمی‌شود؛ فقط ظرف‌های داخلی (لیست‌ها، ویرایشگر، شیت‌ها) اسکرول می‌شوند.
+   body با position: fixed جلوی کش شدن صفحه در iOS Safari/PWA را می‌گیرد. */
+html {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
 html,
 body,
 #root {
@@ -20,13 +29,56 @@ body,
 }
 
 body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   margin: 0;
+  overflow: hidden;
   background: #000;
   color: #fff;
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  overflow: hidden;
+}
+
+/* پوستهٔ اپ: همیشه دقیقاً به اندازهٔ ناحیهٔ دید است.
+   --vvh / --vvt را App از visualViewport پر می‌کند تا با باز شدن کیبورد iOS،
+   پوسته به ارتفاع مرئی کوچک شود و اسکرول داخلی سالم بماند. */
+.app-shell {
+  position: fixed;
+  inset-inline: 0;
+  top: var(--vvt, 0px);
+  height: 100dvh;
+  height: var(--vvh, 100dvh);
+  overflow: hidden;
+}
+
+/* ظرف اسکرول داخلی: فقط محتوای خودش را اسکرول می‌کند و کش را به سند منتقل نمی‌کند */
+.scroll-y {
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  overscroll-behavior-x: none;
+}
+.scroll-fill {
+  min-height: 0;
+  flex: 1 1 0%;
+}
+/* نوار افقی (چیپ‌ها و چیپ‌های دسته‌بندی) بدون تداخل با اسکرول عمودی یا ژست برگشت */
+.scroll-x {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  overscroll-behavior-y: none;
 }
 
 input,
