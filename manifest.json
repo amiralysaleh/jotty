@@ -1,7 +1,7 @@
 {
-  "name": "ویس‌نوت آفلاین — یادداشت صوتی TinyASR",
-  "short_name": "ویس‌نوت",
-  "description": "یادداشت‌برداری صوتی، تسک و ریمایندر کاملاً آفلاین و روی دستگاه با موتور تشخیص گفتار TinyASR (فارسی و انگلیسی).",
+  "name": "Jotty",
+  "short_name": "Jotty",
+  "description": "یادداشت صوتی، چک‌لیست و یادآور — کاملاً آفلاین روی دستگاه خودت با موتور TinyASR.",
   "lang": "fa",
   "dir": "rtl",
   "id": "./",
@@ -10,8 +10,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#f3f5f9",
-  "theme_color": "#0f766e",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "categories": ["productivity", "utilities", "notes"],
   "icons": [
     {
@@ -33,30 +33,31 @@
       "purpose": "any"
     },
     {
-      "src": "./icons/icon-maskable-512.png",
+      "src": "./icons/maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    },
+    {
+      "src": "./icons/apple-touch-icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
     }
   ],
   "shortcuts": [
     {
       "name": "یادداشت صوتی جدید",
-      "short_name": "ضبط جدید",
-      "url": "./#notes",
-      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
-    },
-    {
-      "name": "تسک‌ها",
-      "short_name": "تسک‌ها",
-      "url": "./#tasks",
-      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
-    },
-    {
-      "name": "ریمایندرها",
-      "short_name": "ریمایندرها",
-      "url": "./#reminders",
-      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+      "short_name": "بزن و بگو",
+      "description": "ضبط سریع یادداشت صوتی",
+      "url": "./?new=voice",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

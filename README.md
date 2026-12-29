@@ -1,127 +1,69 @@
-# 🎙️ ویس‌نوت آفلاین — یادداشت صوتی، تسک و ریمایندر با TinyASR
+# 🧠 Jotty — یادداشت صوتی کاملاً آفلاین با TinyASR
 
-یک وب‌اپ نصب‌پذیر (PWA) و **کاملاً آفلاین** برای یادداشت‌برداری صوتی که روی **GitHub Pages** کار می‌کند و تمام تشخیص گفتار را با موتور واقعی **TinyASR (وب‌اسمبلی)** روی خود دستگاه انجام می‌دهد؛ هیچ صدایی به اینترنت فرستاده نمی‌شود.
+برنامهٔ نصب‌پذیر (PWA) و **کاملاً آفلاین** برای یادداشت‌برداری صوتی که روی **GitHub Pages** اجرا می‌شود و همهٔ تشخیص گفتار را با موتور واقعی **TinyASR (وب‌اسمبلی)** روی خود دستگاه انجام می‌دهد؛ هیچ صدایی به اینترنت فرستاده نمی‌شود.
 
-- مدل پیش‌فرض: **`en-fa`** (فارسی + انگلیسی، حدود ۳۰٫۱ مگابایت) — مناسب جمله‌های فارسی همراه با اصطلاحات فنی انگلیسی
-- مدل اختیاری دوم: **`fa`** (فارسی تک‌زبانه، حدود ۳۵٫۸ مگابایت)
-- رابط کاربری فارسی و راست‌به‌چپ (RTL) با پوستهٔ روشن/تیره/خودکار، موبایل‌محور و سازگار با دسکتاپ
+- 🌐 **زنده:** https://amiralysaleh.github.io/jotty/
+- 🎨 **نسخهٔ ۲٫۰٫۰ («Jotty»):** بازطراحی کامل رابط با مسکات مغز پشمالوی نارنجی، صفحهٔ اصلی مشکی، ویرایش‌گر کاغذی رنگی، ضبط‌گیر تمام‌صفحه با متن زنده، و راهنمای نصب هوشمند برای iPhone / Android / دسکتاپ.
+- 🧠 مدل پیش‌فرض: **`en-fa`** (فارسی + انگلیسی، ۳۰٫۱ مگابایت) — ۳۸ مدل زبان واقعی از [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR/tree/main/models) در تنظیمات (فارسی خالص، عربی، ترکی/آذری، انگلیسی+اروپایی‌ها، چینی، ژاپنی، کره‌ای، …)؛ همه با حجم و SHA-256 واقعی از فرادادهٔ HuggingFace.
 
 ## ✨ امکانات
 
-### یادداشت‌ها
-- ضبط زندهٔ میکروفون با **متن هم‌زمان (partial)** و سپس **پاس دوم با دقت بالاتر** (رونویسی تمام‌متن با beam پیش‌فرض کتابخانه) به محض توقف ضبط
-- رونویسی **فایل صوتی** (`.wav`، `.mp3`، `.m4a`، `.ogg`، `.webm` و هر فرمتی که مرورگر رمزگشایی کند)
-- یادداشت متنی، ویرایش درجا، تگ، سنجاق‌کردن، جستجو، فیلتر تگ، شمارش کلمات و مدت، کپی، حذف
-- پخش صدای ضبط‌شده در کارت یادداشت (در صورت فعال بودن ذخیرهٔ صدا؛ فایل WAV 16kHz در IndexedDB)
-- **تبدیل یک‌لمسی یادداشت به تسک یا ریمایندر**
-- **پیشنهاد خودکار محلی** (کاملاً قطعی و آفلاین، بدون هوش مصنوعی و بدون اینترنت): خطوطی مثل «یادآوری فردا ساعت ۹ جلسه»، «تسک: خرید شارژر فوری» یا `- [ ] کار` را تشخیص می‌دهد و دکمهٔ افزودن تسک/ریمایندر با تاریخ و ساعت استخراج‌شده پیشنهاد می‌دهد
+### ضبط و یادداشت
+- ضبط زنده با متن هم‌زمان (partial) و **پاس دوم با دقت بالاتر** هنگام ذخیره؛ میکروفون ۱۶ کیلوهرتز با AudioWorklet
+- **فرمان‌های صوتی نقطه‌گذاری** (قابل خاموش‌کردن): «نقطه» ← .، «ویرگول» ← ،، «علامت سوال» ← ؟، «علامت تعجب» ← !، «خط بعد» ← ↵ (انگلیسی هم: period / comma / question mark / new line)
+- **افزودن به یادداشت موجود** با دکمهٔ «ادامه بده» در ویرایش‌گر
+- **مکث و ادامهٔ ضبط**، و انتخاب زبان تشخیص برای مدل‌های چندزبانه (مثل فارسی/انگلیسی)
+- **رونویسی فایل صوتی** (mp3، m4a، wav، ogg…) از تنظیمات
+- یادداشت متنی، دسته‌بندی (ایده / کارها / جلسه / شخصی)، رنگ کاغذ (۶ رنگ)، مهم، بایگانی، جستجو، هایلایت جمله‌ها، اندازهٔ متن، کپی/اشتراک‌گذاری، حذف با «برگردون»
+- **چک‌لیست:** تبدیل یادداشت به لیست کارها؛ چک‌لیست اول در صفحهٔ اصلی به‌صورت کارت ویژه نمایش داده می‌شود
+- **ذخیرهٔ صدای ضبط (پیش‌فرض خاموش):** اگر روشن شود، WAV هر یادداشت کنار متن در IndexedDB ذخیره و در ویرایش‌گر قابل پخش است
 
-### تسک‌ها
-- افزودن با تایپ یا **دیکتهٔ صوتی** داخل همان تب
-- تیک انجام‌شدن، اولویت (عادی / مهم / فوری)، یادداشت مرجع، فیلتر (همه / باز / انجام‌شده)، ویرایش و حذف
+### یادآور و تقویم
+- تعیین یادآور برای هر یادداشت (تاریخ/ساعت دلخواه + میان‌برهای «۱ ساعت دیگر / امشب ۲۱:۰۰ / فردا ۹:۰۰»)
+- **پیشنهاد خودکار محلی** از متن («یادآوری فردا ساعت ۹ جلسه با تیم» ← پیشنهاد تاریخ/ساعت) — بدون اینترنت و بدون مدل زبانی
+- **دانلود فایل `.ics`** برای افزودن مستقیم به Apple Calendar / Google Calendar / Outlook (با هشدار ۱۰ دقیقه قبل)
 
-### ریمایندرها
-- ساخت با متن یا دیکته + انتخاب تاریخ و ساعت (و دکمه‌های سریع: یک ساعت دیگر، امشب ۲۱:۰۰، فردا ۹:۰۰)
-- گروه‌بندی: **عقب‌افتاده / امروز / به‌زودی / انجام‌شده**
-- اعلان مرورگر (Notification API) + بررسی خودکار هر ۳۰ ثانیه هنگام باز بودن برنامه
-- **دانلود یک‌لمسی فایل `.ics`** برای افزودن مستقیم به تقویم iPhone / Google Calendar (هشدار مطمئن و بومی)
-- نکتهٔ صادقانه: اعلان‌های وب فقط وقتی برنامه باز است (یا در برخی مرورگرها/اندروید نصب‌شده تا حدی) کار می‌کنند؛ در iOS Safari برای اعلان پس‌زمینه تضمینی نیستند. برای هشدار همیشگی از `.ics` استفاده کنید.
+### مدل‌ها و تنظیمات
+- بخش «زبان‌ها و مدل‌ها»: فهرست ۳۸ مدل واقعی HuggingFace با حجم دقیق، دانلود با نوار پیشرفت و بررسی SHA-256، فعال‌سازی، حذف از حافظه، و **وارد کردن فایل مدل محلی** (`.tzf.gz` یا `.tzf`)
+- «زبان تشخیص» برای مدل‌های چندزبانه، کلید فرمان‌های صوتی، کلید ذخیرهٔ صدا (پیش‌فرض OFF)
+- پیش‌نمایش ۶ حالت مسکات (آماده / در حال شنیدن / فکر / مکث / مشکل / انجام شد)
+- مدیریت حافظه: مصرف فضا، حافظهٔ پایدار، پاک‌کردن فایل‌های صوتی
+- پشتیبان‌گیری: **خروجی JSON**، **ورود JSON** (پشتیبان نسخهٔ قدیمی هم پذیرفته می‌شود)، **خروجی Markdown**
+- «راهنمای نصب» همیشه از تنظیمات قابل بازکردن است
 
-### تنظیمات و آفلاین
-- مدیریت بسته‌های مدل: دانلود/حذف/انتخاب مدل فعال برای `en-fa` و `fa`، نمایش حجم واقعی، نمایش پیشرفت دانلود و بررسی SHA-256
-- وارد کردن مدل از حافظهٔ دستگاه (`en-fa.tzf.gz`، `fa.tzf.gz`، یا فایل از حالت فشرده خارج‌شدهٔ `.tzf`) — راه‌حل جایگزین اگر HuggingFace کند یا مسدود باشد
-- نمایش مصرف حافظه (`navigator.storage.estimate`) و درخواست ذخیره‌سازی پایدار
-- کلید ذخیرهٔ فایل صوتی، پوسته (روشن/تیره/خودکار)، کلید پیشنهاد هوشمند محلی
-- خروجی پشتیبان `.json`، ورود پشتیبان `.json`، خروجی همهٔ یادداشت‌ها `.md`
-- دربارهٔ برنامه و مجوزها
+### نصب و آفلاین
+- **راهنمای نصب خودکار** در اولین باز شدن (وقتی نصب نشده): iOS (مراحل Share ← Add to Home Screen)، اندروید (دکمهٔ نصب بومی در صورت وجود، وگرنه مراحل منو)، دسکتاپ — با «الان نه» و «دیگه نشون نده»
+- **Service Worker** با کش `jotty-shell-v2.0.0` که همهٔ دارایی‌ها (JS/CSS، فونت‌های Vazirmatn و Lalezar، آیکون‌ها، WASM، VAD، tinypar) را پیش‌ذخیره می‌کند؛ کش مدل‌ها (`tinyasr-models-v1`) هرگز با به‌روزرسانی برنامه پاک نمی‌شود
+- همهٔ مسیرها نسبی (`./`) برای زیرمسیر `/jotty/` گیت‌هاب پیجز
 
-## 📦 مدل‌ها و دارایی‌های موتور
+## 🏗️ ساختار پروژه
 
-| فایل | حجم | منبع | نکته |
-|---|---|---|---|
-| `en-fa.tzf.gz` | ۳۰٬۱۱۱٬۶۳۱ بایت (۳۰٫۱ مگابایت) | [TelegramMessenger/TinyASR · models](https://huggingface.co/TelegramMessenger/TinyASR/tree/main/models) | مدل پیش‌فرض؛ در اولین استفاده دانلود می‌شود (زبان‌های داخل مدل: `fa` و `en`) |
-| `fa.tzf.gz` | ۳۵٬۸۱۵٬۶۹۰ بایت (۳۵٫۸ مگابایت) | همان | اختیاری؛ فقط فارسی |
-| `silero_vad.onnx.gz` | ۱٬۹۳۶٬۸۶۱ بایت | همان | **همراه برنامه** در `vendor/tinyasr/` (بدون دانلود جداگانه) |
-| `tinypar.tpar.gz` | ۷۱۴٬۸۲۶ بایت | همان | **همراه برنامه** در `vendor/tinyasr/` |
-| `tinyasr.wasm` / `tinyasr-relaxed.wasm` | ۸۸۵٬۹۷۷ / ۸۸۱٬۲۰۱ بایت | [dkaraush/tinyasr · web](https://github.com/dkaraush/tinyasr/tree/main/web) | نسخهٔ تک‌رشته‌ای (بدون نیاز به COOP/COEP)؛ اگر مرورگر Relaxed SIMD داشته باشد نسخهٔ سریع‌تر به‌صورت خودکار انتخاب می‌شود |
-
-- مدل‌های `en-fa` و `fa` در **Cache Storage** جداگانه‌ای (`tinyasr-models-v1`) ذخیره می‌شوند؛ به‌روزرسانی نسخهٔ برنامه پوسته (`voice-notes-shell-*`) هرگز آن‌ها را پاک نمی‌کند.
-- یادداشت‌ها، تسک‌ها، ریمایندرها و تنظیمات در **IndexedDB** و فایل‌های صوتی در همان پایگاه‌داده ذخیره می‌شوند.
-- حجم نهایی دانلود اولین بار: پوستهٔ برنامه حدود ۴٫۵ مگابایت (WASM + VAD + tinypar + فونت + کد) + مدل ~۳۰ مگابایت. بعد از آن، بدون اینترنت همه‌چیز کار می‌کند.
-- مدل‌ها و موتور **GPL-3.0-or-later** هستند؛ فهرست کامل منابع، هش‌ها و مجوزها در [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) و متن کامل مجوز در [`LICENSE`](./LICENSE) قرار دارد.
-
-## 🖥️ اجرای محلی (برای تست)
-
-به‌خاطر Service Worker و ماژول‌های ES، باید از طریق HTTP(S) باز شود (باز کردن مستقیم `file://` کار نمی‌کند):
-
-```bash
-cd tinyasr-voice-notes
-python3 -m http.server 8080
-# سپس در مرورگر: http://localhost:8080/
+```
+index.html, manifest.json, sw.js, assets/, icons/, vendor/   ← خروجی build (سروشده روی GitHub Pages)
+app-src/                                                      ← سورس React 19 + Vite + TypeScript + Tailwind v4
+  src/lib/tinyasr.ts       موتور TinyASR (Worker، دانلود/کش/بررسی SHA-256 مدل‌ها)
+  src/lib/models.data.ts   فهرست ۳۸ مدل واقعی HuggingFace با حجم و SHA-256
+  src/lib/dictation.ts     ضبط زنده + پاس دوم رونویسی
+  src/lib/recorder.ts      میکروفون ۱۶k (AudioWorklet) + رمزگشایی فایل صوتی + WAV
+  src/lib/punctuation.ts   فرمان‌های صوتی نقطه‌گذاری
+  src/lib/smart.ts         پیشنهاد یادآور از متن
+  src/lib/store.ts         IndexedDB «jotty» + انتقال از «tinyasr-voice-notes» + پشتیبان
+  src/components/          Mascot (open-bot-avatar)، InstallGuide، ModelDownloadModal، SettingsSheet
+  src/screens/             Home، Recorder، Editor
 ```
 
-## 🚀 انتشار روی GitHub Pages
+### ساخت مجدد
 
-1. یک مخزن جدید در GitHub بسازید (مثلاً `voice-notes`) و **محتوای پوشهٔ `tinyasr-voice-notes`** را در ریشهٔ آن قرار دهید (یعنی `index.html` و `manifest.json` و `sw.js` مستقیماً در ریشهٔ مخزن باشند، نه در یک زیرپوشهٔ اضافه):
-   - روش ساده: در صفحهٔ مخزن → **Add file → Upload files** → همهٔ فایل‌ها و پوشه‌ها را بکشید و رها کنید → Commit
-   - یا با خط فرمان:
-     ```bash
-     cd tinyasr-voice-notes
-     git init
-     git add -A
-     git commit -m "Deploy TinyASR Voice Notes"
-     git branch -M main
-     git remote add origin https://github.com/<username>/<repo>.git
-     git push -u origin main
-     ```
-2. در مخزن به **Settings → Pages** بروید.
-3. در بخش **Build and deployment**، منبع را **Deploy from a branch** بگذارید و شاخهٔ `main` و پوشهٔ **`/ (root)`** را انتخاب و **Save** کنید.
-4. پس از ۱ تا ۲ دقیقه آدرس زیر فعال می‌شود:
-   `https://<username>.github.io/<repo>/`
-5. همهٔ مسیرهای برنامه نسبی (`./`) هستند؛ هم در ریشهٔ دامنه و هم در زیرمسیر مخزن کار می‌کند. فایل خالی `.nojekyll` هم گذاشته شده تا GitHub Pages فایل‌ها را دست‌کاری نکند.
-6. در اولین باز کردن، مرورگر پوستهٔ برنامه را برای حالت آفلاین ذخیره می‌کند؛ دکمهٔ «دانلود مدل» را بزنید تا مدل `en-fa` (~۳۰ مگابایت) هم در حافظهٔ دستگاه بنشیند.
+```bash
+cd app-src
+npm install
+npm run build        # tsc --noEmit && vite build  → app-src/dist
+# خروجی dist را در ریشهٔ مخزن کپی کن (همان کاری که اسکریپت deploy انجام می‌دهد)
+```
 
-> اگر HuggingFace در شبکه‌تان کند یا مسدود است: فایل `en-fa.tzf.gz` را از هر جای دیگری (مثلاً از مخزن گیت‌هاب `dkaraush/tinyasr` در پوشهٔ `models/` یا با آینه) تهیه کنید و در کارت مدل روی «وارد کردن فایل مدل از دستگاه» بزنید. فایل `.tzf` خارج‌شده از فشرده هم پذیرفته می‌شود.
+## 📦 مجوزها و منابع
 
-## 📲 نصب روی گوشی و دسکتاپ
-
-- **iPhone / iPad (Safari):** صفحهٔ برنامه را باز کنید → دکمهٔ Share (اشتراک‌گذاری) → **Add to Home Screen** → Add. از این پس با آیکون «ویس‌نوت» مثل یک برنامه باز می‌شود و در حالت آفلاین هم اجرا می‌شود.
-- **Android (Chrome):** منوی سه‌نقطه → **Install app / Add to Home screen** (یا دکمهٔ نصب در نوار بالای برنامه).
-- **دسکتاپ (Chrome / Edge):** آیکون نصب در نوار آدرس، یا منوی مرورگر → Install.
-- در نوار بالای برنامه، دکمهٔ نصب فقط وقتی مرورگر آن را پیشنهاد دهد نمایش داده می‌شود.
-
-### پیش‌نیازهای مرورگر
-- مرورگر مدرن با WebAssembly (همهٔ مرورگرهای امروزی)، `DecompressionStream` (Chrome 80+، Firefox 113+، **Safari 16.4+**)، Service Worker (فقط HTTPS یا localhost) و `AudioWorklet` (Safari 14.5+؛ در مرورگرهای قدیمی‌تر به‌صورت خودکار ScriptProcessor جایگزین می‌شود).
-- دسترسی میکروفون: بار اول مرورگر اجازه می‌خواهد.
-
-## ⚠️ نکات و محدودیت‌های صادقانه
-
-- **تشخیص زبان خودکار نداریم:** مدل `en-fa` هر دو زبان را می‌شناسد اما کتابخانهٔ TinyASR برای هر نشست یک کد زبان می‌گیرد؛ در کنار دکمهٔ ضبط، زبان «فارسی» یا «English» را انتخاب کنید (فارسی به‌صورت پیش‌فرض). اصطلاحات انگلیسی داخل جملهٔ فارسی با حالت فارسی هم نوشته می‌شوند.
-- **اولین استفاده به اینترنت نیاز دارد** (دانلود پوسته و مدل)؛ بعد از آن، تا وقتی حافظهٔ برنامه را پاک نکنید، کاملاً آفلاین است.
-- **اعلان‌ها:** اعلان مرورگر فقط هنگام باز بودن برنامه (یا تا حدی در اندروید نصب‌شده) کار می‌کند؛ برای ریمایندرهای مطمئن از دکمهٔ «افزودن به تقویم (.ics)» استفاده کنید.
-- **به‌روزرسانی نسخه:** نسخهٔ پوسته در `sw.js` (ثابت `VERSION`) تعیین می‌شود؛ اگر بعداً فایل‌های برنامه را تغییر دادید، این عدد را بالا ببرید تا مرورگر نسخهٔ جدید را بگیرد. کش مدل‌ها دست‌نخورده می‌ماند.
-- **پشتیبان `.json`** شامل یادداشت‌ها، تسک‌ها، ریمایندرها و تنظیمات است؛ فایل‌های صوتی در آن نیستند.
-- در حالت عادی هیچ درخواست شبکه‌ای برای صدا انجام نمی‌شود؛ تنها درخواست خارجی، دانلود همان مدل از HuggingFace (یا آینه) است که فقط با کلیک شما شروع می‌شود.
-
-## 📄 مجوز
-
-این پروژه به‌دلیل استفاده از موتور و مدل‌های TinyASR تحت مجوز **GNU General Public License v3.0 or later (GPL-3.0-or-later)** منتشر می‌شود. متن کامل در [`LICENSE`](./LICENSE) است.
-
-- موتور تشخیص گفتار: [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr) — WebAssembly، نسخهٔ کتابخانه ۱۰ (GPL-3.0-or-later)
-- مدل‌ها و `tinypar`: [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) (GPL-3.0)
-- تشخیص فعالیت صوتی: [Silero VAD](https://github.com/snakers4/silero-vad) (MIT)
-- قلم فارسی: [Vazirmatn](https://github.com/rastikerdar/vazirmatn) (OFL-1.1)
-
----
-
-## English (short)
-
-**TinyASR Voice Notes** is an offline-first, installable PWA for **GitHub Pages**. It bundles the real `dkaraush/tinyasr` WebAssembly engine (single-threaded build — no COOP/COEP headers needed) plus the Silero VAD and tinypar assets, and downloads the `en-fa` (Persian + English, ~30.1 MB) or optional `fa` (~35.8 MB) model pack once from HuggingFace into a separate Cache Storage (`tinyasr-models-v1`). A local model-file import fallback (`.tzf.gz` / `.tzf`) is provided for networks where HuggingFace is slow or blocked.
-
-Features: live microphone transcription with partials + a higher-accuracy full-context second pass on stop, audio-file transcription, text notes with tags/pin/search/edit/playback, tasks with voice dictation, reminders with browser notifications and one-tap `.ics` export, JSON backup/restore, Markdown export, light/dark themes, and IndexedDB storage for notes and audio. Everything stays on the device; no audio is uploaded.
-
-**Deploy:** push the contents of this folder to a GitHub repository root (keep `.nojekyll`), then enable **Settings → Pages → Deploy from a branch → `main` / `/ (root)`**. Open `https://<user>.github.io/<repo>/`, tap download on the model card once, and install via *Add to Home Screen* (iOS Safari) or *Install app* (Android/Desktop).
-
-**Browser support:** modern browsers with WebAssembly, `DecompressionStream` (Safari 16.4+), Service Worker over HTTPS, and AudioWorklet (ScriptProcessor fallback included). Browser notifications only fire while the app is open; use `.ics` for reliable native calendar alerts.
-
-**License:** GPL-3.0-or-later (see `LICENSE` and `THIRD_PARTY_NOTICES.md`). TinyASR engine & models © dkaraush / TelegramMessenger, GPL-3.0; Silero VAD MIT; Vazirmatn OFL-1.1.
+- موتور و مدل‌های TinyASR: **GPL-3.0-or-later** — [dkaraush/tinyasr](https://github.com/dkaraush/tinyasr)، [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR)
+- مسکات و آیکون‌ها از روی [open-bot-avatar](https://github.com/DominikScholz/open-bot-avatar) (MIT) — مسکات «brain» با متریال `fluffy`
+- قلم‌ها: Vazirmatn و Lalezar (SIL OFL 1.1) — همراه برنامه بسته‌بندی شده‌اند
+- جزئیات کامل و هش‌ها در [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) و متن مجوز در [`LICENSE`](./LICENSE)

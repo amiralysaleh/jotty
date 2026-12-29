@@ -26,7 +26,8 @@
 - **مدل‌هایی که هنگام استفاده توسط کاربر دانلود می‌شوند (در مخزن برنامه نیستند):**
   - `models/en-fa.tzf.gz` — ۳۰٬۱۱۱٬۶۳۱ بایت — SHA-256: `026ec5da9f9eede7619f2c18e1fe2766a389dd6368f998572d2edc7cb9e36411`
   - `models/fa.tzf.gz` — ۳۵٬۸۱۵٬۶۹۰ بایت — SHA-256: `88dce8f9af55e337f325834222808017fe5764a35e5a8ac52375b4779808e71f`
-- بررسی درستی فایل‌های دانلودی در مرورگر با همین SHA-256 انجام می‌شود (`js/engine.js`).
+  - ۳۶ مدل زبان دیگر (ar، tr-az، fr-de، zh، ja، ko، …) هم در فهرست کامل `app-src/src/lib/models.data.ts` آمده‌اند و فقط وقتی کاربر از تنظیمات دانلودشان کند دریافت می‌شوند.
+- بررسی درستی فایل‌های دانلودی در مرورگر با همین SHA-256 انجام می‌شود (`app-src/src/lib/tinyasr.ts`).
 - پشتیبانی داده‌های آموزشی: YODAS v3 (ESPnet، CC BY 3.0) — مطابق README پروژهٔ TinyASR.
 
 ## 3. Silero VAD
@@ -35,13 +36,19 @@
 - **مجوز:** MIT License
 - **استفاده:** مدل `silero_vad.onnx` برای تشخیص فعالیت صوتی (VAD) در موتور TinyASR؛ فایل فشردهٔ آن همراه برنامه است.
 
-## 4. قلم Vazirmatn
+## 4. قلم‌ها
 
-- **پروژه:** https://github.com/rastikerdar/vazirmatn
-- **نویسنده:** صابر راستی‌کردار و مشارکت‌کنندگان
-- **مجوز:** SIL Open Font License 1.1 — متن مجوز در `vendor/fonts/OFL.txt`
-- **نسخه:** 33.003 — فایل‌های `Vazirmatn-Regular.woff2`، `Vazirmatn-Medium.woff2`، `Vazirmatn-Bold.woff2`
+- **Vazirmatn** — https://github.com/rastikerdar/vazirmatn — صابر راستی‌کردار و مشارکت‌کنندگان — SIL Open Font License 1.1 — نسخهٔ متغیر ۶.۰.۱ از بستهٔ `@fontsource-variable/vazirmatn`
+- **Lalezar** — https://github.com/BornaIz/Lalezar — Borna Izadpanah — SIL Open Font License 1.1 — از بستهٔ `@fontsource/lalezar`
+- فایل‌های woff2 هر دو قلم هنگام build همراه برنامه بسته‌بندی می‌شوند (`assets/*.woff2`) تا آفلاین و بدون CDN کار کنند.
 
-## 5. کد برنامه
+## 5. کتابخانه‌های رابط کاربری
 
-- کد HTML/CSS/JS این برنامه (به‌جز `vendor/tinyasr/`) نیز به‌عنوان اثر مشتق‌شده از TinyASR تحت **GPL-3.0-or-later** منتشر می‌شود؛ اگر این برنامه را بازتوزیع یا روی سرور عمومی قرار می‌دهید، کد منبع آن را نیز در دسترس بگذارید.
+- **open-bot-avatar** — https://github.com/DominikScholz/open-bot-avatar — Dominik Scholz — MIT License — مسکات «brain» با متریال `fluffy` و آیکون‌های برنامه از روی آن ساخته شده‌اند (`app-src/src/components/Mascot.tsx`).
+- **React** و **React DOM** — Meta — MIT License
+- **lucide-react** (Lucide icons) — Lucide Contributors — ISC License
+- **Vite**، **Tailwind CSS**، **TypeScript** — MIT / Apache-2.0 — فقط ابزار build هستند و در خروجی نهایی نیستند.
+
+## 6. کد برنامه
+
+- کد رابط کاربری Jotty (React + TypeScript در `app-src/`، به‌جز `public/vendor/tinyasr/`) به‌عنوان اثر مشتق‌شده از TinyASR تحت **GPL-3.0-or-later** منتشر می‌شود؛ اگر این برنامه را بازتوزیع یا روی سرور عمومی قرار می‌دهید، کد منبع آن را نیز در دسترس بگذارید.
