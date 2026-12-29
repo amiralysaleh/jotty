@@ -35,7 +35,28 @@ interface Props {
   toast: (m: string) => void;
 }
 
-const SIZES = [15, 18, 22];
+const TEXT_SIZES = [
+  { px: 15, label: "کوچک" },
+  { px: 18, label: "متوسط" },
+  { px: 22, label: "بزرگ" },
+  { px: 26, label: "خیلی بزرگ" },
+];
+const FONT_SIZE_KEY = "jotty:editor:font-size";
+
+function readFontSizeIndex() {
+  try {
+    const raw = localStorage.getItem(FONT_SIZE_KEY);
+    if (raw !== null) {
+      const n = Number(raw);
+      if (Number.isInteger(n) && n >= 0 && n < TEXT_SIZES.length) return n;
+    }
+  } catch {
+    /* ignore */
+  }
+  return 1;
+}
+
+const openListCount = (body: string, done: string[]) => lines(body).filter((l) => !done.includes(l)).length;
 
 function useAudioPlayer(audioId: string | null) {
   const [hasAudio, setHasAudio] = useState(false);
@@ -92,10 +113,27 @@ function useAudioPlayer(audioId: string | null) {
 export default function Editor({ note, startEditing, onBack, onUpdate, onDelete, onDictate, toast }: Props) {
   const [editing, setEditing] = useState(startEditing);
   const [marking, setMarking] = useState(false);
-  const [size, setSize] = useState(1);
+  const [size, setSize] = useState(readFontSizeIndex);
   const [reminderOpen, setReminderOpen] = useState(false);
   const tone = COLORS[note.color];
   const audio = useAudioPlayer(note.audioId);
+  const currentSize = TEXT_SIZES[size] || TEXT_SIZES[1];
+  const sizePx = currentSize.px;
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(FONT_SIZE_KEY, String(size));
+    } catch {
+      /* ignore */
+    }
+  }, [size]);
+
+  const cycleSize = () => {
+    const next = (size + 1) % TEXT_SIZES.length;
+    setSize(next);
+    const s = TEXT_SIZES[next];
+    toast(`اندازه متن: ${s.label} (${fa(s.px)}px)`);
+  }; 
 
   const copy = async () => {
     try {
@@ -145,8 +183,22 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
         </button>
         <button
           onClick={() => {
-            onUpdate({ archived: !note.archived });
-            toast(note.archived ? "از بایگانی خارج شد" : "بایگانی شد");
+            const willArchive = !note.archived;
+            const openItems = note.isList ? openListCount(note.body, note.done) : 0;
+            onUpdate({ archived: willArchive });
+            if (willArchive) {
+              toast(
+                openItems > 0
+                  ? `بایگانی شد (${fa(openItems)} کار باز از «کارها» کم شد)`
+                  : "بایگانی شد",
+              );
+            } else {
+              toast(
+                openItems > 0
+                  ? `از بایگانی خارج شد (${fa(openItems)} کار باز به «کارها» اضافه شد)`
+                  : "از بایگانی خارج شد",
+              );
+            }
           }}
           className="btn-round bg-black/5"
           aria-label={note.archived ? "خروج از بایگانی" : "بایگانی"}
@@ -175,7 +227,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
             <CategoryIcon category={note.category} />
           </span>
           <span>
-            {when(note.createdAt)} · {fa(words(note.body))} کلمه
+            {when(note.createdAt)} · {`${fa(words(note.body))} کلمه`}
             {note.duration > 0 && ` · ${clock(note.duration)} صدا`}
           </span>
         </div>
@@ -223,7 +275,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
                 aria-label="دانلود فایل تقویم ics"
               >
                 <Download size={12} />
-                ics
+                <bdi dir="ltr">ics</bdi>
               </button>
               <button
                 onClick={() => onUpdate({ reminderAt: null })}
@@ -263,11 +315,13 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
             onChange={(e) => onUpdate({ body: e.target.value })}
             placeholder="بنویس یا دکمهٔ میکروفون رو بزن…"
             aria-label="متن یادداشت"
-            style={{ fontSize: SIZES[size] }}
+            data-note-body
+            data-font-size={sizePx}
+            style={{ fontSize: sizePx }}
             className="field-sizing-content min-h-56 w-full scroll-mt-4 resize-none bg-transparent leading-[2.1] outline-none placeholder:text-black/30"
           />
         ) : note.isList ? (
-          <ul className="space-y-2" style={{ fontSize: SIZES[size] }}>
+          <ul data-note-body data-font-size={sizePx} className="space-y-2" style={{ fontSize: sizePx }}>
             {lines(note.body).map((item, i) => {
               const done = note.done.includes(item);
               return (
@@ -291,7 +345,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
             })}
           </ul>
         ) : (
-          <div style={{ fontSize: SIZES[size] }} className="leading-[2.1]">
+          <div data-note-body data-font-size={sizePx} style={{ fontSize: sizePx }} className="leading-[2.1]">
             {lines(note.body).map((p, i) => (
               <p key={i} dir="auto" className="mb-3">
                 {(p.match(/[^.؟!?]+[.؟!?]*\s*/g) ?? [p]).map((raw, j) => {
@@ -333,12 +387,18 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
       >
         <div className="flex items-center justify-between gap-1">
           <button
-            onClick={() => setSize((size + 1) % 3)}
-            className="btn-round bg-white/10 font-bold"
-            aria-label="اندازه متن"
-            dir="ltr"
+            onClick={cycleSize}
+            data-action="font-size"
+            className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-3 font-bold transition active:scale-90"
+            aria-label={`اندازه متن: ${currentSize.label} (${fa(sizePx)}px)`}
+            title={`اندازه متن: ${currentSize.label} (${fa(sizePx)}px)`}
           >
-            Aa
+            <span dir="ltr" className="text-sm font-bold">
+              Aa
+            </span>
+            <span data-font-size-label className="whitespace-nowrap text-[10px] font-medium text-white/75">
+              {currentSize.label} · <bdi dir="ltr">{fa(sizePx)}px</bdi>
+            </span>
           </button>
           <button
             onClick={() => {
@@ -366,11 +426,27 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
             onClick={() => {
               setEditing(false);
               setMarking(false);
+              const willBeList = !note.isList;
               const body =
-                !note.isList && lines(note.body).length < 2
+                willBeList && lines(note.body).length < 2
                   ? note.body.split(/(?<=[.؟!?])\s+/).join("\n")
                   : note.body;
-              onUpdate({ isList: !note.isList, body });
+              const openAfter = willBeList ? openListCount(body, note.done) : 0;
+              const openBefore = note.isList ? openListCount(note.body, note.done) : 0;
+              onUpdate({ isList: willBeList, body });
+              if (willBeList) {
+                toast(
+                  openAfter > 0
+                    ? `به چک‌لیست تبدیل شد (${fa(openAfter)} کار باز اضافه شد)`
+                    : "به چک‌لیست تبدیل شد",
+                );
+              } else {
+                toast(
+                  openBefore > 0
+                    ? `به یادداشت متنی تبدیل شد (${fa(openBefore)} کار باز از «کارها» کم شد)`
+                    : "به یادداشت متنی تبدیل شد",
+                );
+              }
             }}
             className={`btn-round ${note.isList ? "bg-white text-black" : "bg-white/10"}`}
             aria-label="تبدیل به لیست کارها"

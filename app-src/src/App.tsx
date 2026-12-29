@@ -10,7 +10,19 @@ import SettingsSheet from "./components/SettingsSheet";
 import InstallGuide from "./components/InstallGuide";
 import ModelDownloadModal from "./components/ModelDownloadModal";
 import TabBar, { type Tab } from "./components/TabBar";
-import { COLOR_CYCLE, autoTitle, fa, guessCategory, join, lines, newNote, newTask, reminderLabel } from "./lib/format";
+import {
+  COLOR_CYCLE,
+  PAST_REMINDER_ERROR,
+  autoTitle,
+  fa,
+  guessCategory,
+  join,
+  lines,
+  newNote,
+  newTask,
+  reminderLabel,
+  rtlIsolate,
+} from "./lib/format";
 import { decodeAudioFile, encodeWav } from "./lib/recorder";
 import { applyCommands } from "./lib/punctuation";
 import { wordsToText } from "./lib/dictation";
@@ -313,7 +325,12 @@ export default function App() {
       const st = stateRef.current;
       if (!st) return;
       const text = title.trim();
-      if (!text) return;
+      if (!text || !Number.isFinite(at)) return;
+      // حفاظت نهایی: هیچ یادآوری با زمان گذشته در مدل ذخیره نمی‌شود
+      if (at < Date.now()) {
+        toast(PAST_REMINDER_ERROR);
+        return;
+      }
       const n = newNote({
         title: autoTitle(text),
         body: text,
@@ -787,7 +804,7 @@ export default function App() {
       try {
         const next = parseBackup(await file.text());
         setState(next);
-        toast(`پشتیبان وارد شد (${fa(next.notes.length)} یادداشت)`);
+        toast(`پشتیبان وارد شد (${rtlIsolate(`${fa(next.notes.length)} یادداشت`)})`);
       } catch (err) {
         toast((err as Error).message || "فایل پشتیبان معتبر نیست");
       }

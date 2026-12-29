@@ -28,7 +28,15 @@ export default function InstallGuide({ mode, onClose, onNever, onInstalled }: Pr
 
   const device = detectDevice();
   const platformLabel =
-    device.platform === "ios" ? "iPhone / iPad" : device.platform === "android" ? "اندروید" : "کامپیوتر";
+    device.platform === "ios" ? (
+      <>
+        <bdi dir="ltr">iPhone / iPad</bdi>
+      </>
+    ) : device.platform === "android" ? (
+      "اندروید"
+    ) : (
+      "کامپیوتر"
+    );
 
   const install = async () => {
     const outcome = await promptInstall();
@@ -55,16 +63,16 @@ export default function InstallGuide({ mode, onClose, onNever, onInstalled }: Pr
         {device.platform === "ios" && (
           <ol className="space-y-4">
             <Step n={1}>
-              در نوار پایین مرورگر (Safari یا Chrome)، دکمهٔ اشتراک‌گذاری
+              در نوار پایین مرورگر (<bdi dir="ltr">Safari</bdi> یا <bdi dir="ltr">Chrome</bdi>)، دکمهٔ اشتراک‌گذاری
               <Share size={16} className="mx-1 inline-block align-text-bottom text-[#f8a01c]" />
               را بزن.
             </Step>
             <Step n={2}>
               در منو، گزینهٔ
               <span className="mx-1 inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-0.5 text-white">
-                <PlusSquare size={14} /> Add to Home Screen
+                <PlusSquare size={14} /> <bdi dir="ltr">Add to Home Screen</bdi>
               </span>
-              (افزودن به صفحهٔ اصلی) را انتخاب کن.
+              (<bdi>افزودن به صفحهٔ اصلی</bdi>) را انتخاب کن.
             </Step>
             <Step n={3}>بالا سمت چپ «Add» را بزن؛ آیکون نارنجی Jotty روی صفحهٔ اصلی می‌آید.</Step>
           </ol>
@@ -88,7 +96,8 @@ export default function InstallGuide({ mode, onClose, onNever, onInstalled }: Pr
                 را باز کن.
               </Step>
               <Step n={2}>
-                «Install app» یا «Add to Home screen» (نصب برنامه / افزودن به صفحهٔ اصلی) را بزن.
+                «<bdi dir="ltr">Install app</bdi>» یا «<bdi dir="ltr">Add to Home screen</bdi>»
+                (نصب برنامه / افزودن به صفحهٔ اصلی) را بزن.
               </Step>
               <Step n={3}>تأیید کن؛ Jotty مثل یک اپ روی صفحهٔ اصلی نصب می‌شود.</Step>
             </ol>
@@ -113,15 +122,19 @@ export default function InstallGuide({ mode, onClose, onNever, onInstalled }: Pr
             ) : (
               <ol className="space-y-4">
                 <Step n={1}>
-                  در Chrome یا Edge، آیکون نصب را در سمت راست نوار آدرس بزن (یا منوی مرورگر ←
-                  <span className="mx-1 text-white">«Install app»</span>).
+                  در <bdi dir="ltr">Chrome</bdi> یا <bdi dir="ltr">Edge</bdi>، آیکون نصب را در سمت راست نوار آدرس بزن
+                  (یا منوی مرورگر ← <span className="mx-1 text-white">«<bdi dir="ltr">Install app</bdi>»</span>).
                 </Step>
-                <Step n={2}>در Safari مک: منوی File ← «Add to Dock».</Step>
+                <Step n={2}>
+                  در <bdi dir="ltr">Safari</bdi> مک: منوی <bdi dir="ltr">File</bdi> ← «<bdi dir="ltr">Add to Dock</bdi>».
+                </Step>
                 <Step n={3}>تمام؛ Jotty در پنجرهٔ خودش و کاملاً آفلاین باز می‌شود.</Step>
               </ol>
             )}
             {promptReady && (
-              <p className="text-[11px] leading-5 text-white/40">یا از منوی مرورگر ← «Install app».</p>
+              <p className="text-[11px] leading-5 text-white/40">
+                یا از منوی مرورگر ← «<bdi dir="ltr">Install app</bdi>».
+              </p>
             )}
           </>
         )}

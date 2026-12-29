@@ -345,7 +345,7 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
 
       <div className="flex items-center justify-between" dir="ltr">
         <div className="w-20 text-center text-xs text-white/40" dir="rtl">
-          {fa(wordCount)} کلمه
+          {`${fa(wordCount)} کلمه`}
         </div>
         <button
           disabled={phase === "refining" || phase === "error"}

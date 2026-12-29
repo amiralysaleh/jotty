@@ -203,7 +203,7 @@ export default function SettingsSheet(props: Props) {
               زبان‌ها و مدل‌ها
             </h3>
             <span className="text-[11px] text-white/35">
-              {fa(cachedCount)} از {fa(packs.length)} مدل دانلودشده
+              {fa(cachedCount)} از {fa(packs.length)} مدل دانلود‌شده
             </span>
           </div>
 
@@ -230,7 +230,7 @@ export default function SettingsSheet(props: Props) {
                         )}
                         {isCached && !isActive && (
                           <span className="rounded-full bg-[#B5E37A]/15 px-2 py-0.5 text-[10px] text-[#B5E37A]">
-                            دانلودشده
+                            دانلود‌شده
                           </span>
                         )}
                       </div>
@@ -317,7 +317,9 @@ export default function SettingsSheet(props: Props) {
               className="flex flex-1 items-center justify-center gap-2 rounded-full bg-black/50 py-2.5 text-xs text-white/70 active:scale-[0.99]"
             >
               <Upload size={15} />
-              وارد کردن فایل مدل (.tzf.gz یا .tzf)
+              <span>
+                وارد کردن فایل مدل (<bdi dir="ltr">.tzf.gz</bdi> یا <bdi dir="ltr">.tzf</bdi>)
+              </span>
             </button>
           </div>
         </section>
@@ -372,7 +374,7 @@ export default function SettingsSheet(props: Props) {
             <div className="min-w-0">
               <div className="text-sm">ذخیرهٔ صدای ضبط</div>
               <div className="text-[11px] leading-5 text-white/40">
-                فایل صوتی هر یادداشت (WAV) کنار متنش ذخیره می‌شود — پیش‌فرض خاموش
+                فایل صوتی هر یادداشت (<bdi dir="ltr">WAV</bdi>) کنار متنش ذخیره می‌شود — پیش‌فرض خاموش
               </div>
             </div>
             <Toggle
@@ -399,7 +401,7 @@ export default function SettingsSheet(props: Props) {
               className="flex w-full items-center justify-center gap-2 rounded-full bg-black/50 py-2.5 text-xs text-white/70 active:scale-[0.99]"
             >
               <FileAudio size={16} />
-              رونویسی فایل صوتی (mp3، m4a، wav، ogg…)
+              <span>رونویسی فایل صوتی (<bdi dir="ltr">mp3, m4a, wav, ogg…</bdi>)</span>
             </button>
           </div>
         </section>
@@ -448,8 +450,8 @@ export default function SettingsSheet(props: Props) {
 
           {isIOSBrowserNotInstalled() && (
             <p className="mt-3 rounded-2xl bg-[#f8a01c]/10 px-3 py-2.5 text-[11px] leading-5 text-[#ffd79a]">
-              در iPhone، وب‌پوش و اعلان سیستم فقط وقتی Jotty روی صفحهٔ اصلی نصب شده باشد (Add to Home Screen) کار می‌کند؛
-              در حالت مرورگر سافاری این اعلان‌ها نمی‌رسند.
+              در <bdi dir="ltr">iPhone</bdi>، وب‌پوش و اعلان سیستم فقط وقتی <bdi dir="ltr">Jotty</bdi> روی صفحهٔ اصلی نصب شده باشد
+              (<bdi dir="ltr">Add to Home Screen</bdi>) کار می‌کند؛ در حالت مرورگر سافاری این اعلان‌ها نمی‌رسند.
             </p>
           )}
 
@@ -466,11 +468,11 @@ export default function SettingsSheet(props: Props) {
           <div className="mt-3 space-y-1.5 border-t border-white/10 pt-3 text-[11px] leading-5 text-white/40">
             <p>
               اعلان‌های داخل برنامه و مرورگر وقتی Jotty باز یا در پس‌زمینه فعال است می‌آیند. برای زنگ خوردن قطعی وقتی
-              برنامه کاملاً بسته است، از خروجی تقویم (<span dir="ltr">.ics</span>) پایین هر یادآور استفاده کن تا در تقویم
+              برنامه کاملاً بسته است، از خروجی تقویم (<bdi dir="ltr">.ics</bdi>) پایین هر یادآور استفاده کن تا در تقویم
               بومی iPhone ثبت شود.
             </p>
             <p>
-              زیرساخت <span dir="ltr">push</span> و <span dir="ltr">notificationclick</span> در Service Worker هم برای
+              زیرساخت <bdi dir="ltr">push</bdi> و <bdi dir="ltr">notificationclick</bdi> در <bdi dir="ltr">Service Worker</bdi> هم برای
               اتصال به یک سرور پوش در آینده آماده است.
             </p>
           </div>
@@ -490,7 +492,7 @@ export default function SettingsSheet(props: Props) {
             </span>
           </div>
           <div className="mt-1 text-[11px] leading-5 text-white/40">
-            {fa(cachedCount)} مدل دانلودشده · {fa(audioCount)} فایل صوتی ذخیره‌شده
+            {fa(cachedCount)} مدل دانلود‌شده · {fa(audioCount)} فایل صوتی ذخیره‌شده
           </div>
 
           <div className="mt-3 flex flex-wrap gap-2">
@@ -507,7 +509,7 @@ export default function SettingsSheet(props: Props) {
                 onClick={onClearAudio}
                 className="rounded-full bg-black/50 px-3 py-2 text-[11px] text-white/70 active:scale-95"
               >
-                حذف فایل‌های صوتی ({fa(audioCount)})
+                حذف فایل‌های صوتی (<bdi>{fa(audioCount)}</bdi>)
               </button>
             )}
           </div>
@@ -518,14 +520,18 @@ export default function SettingsSheet(props: Props) {
               className="flex items-center justify-center gap-1.5 rounded-full bg-black/50 py-2.5 text-xs text-white/75 active:scale-[0.98]"
             >
               <Download size={14} />
-              خروجی JSON
+              <span>
+                خروجی <bdi dir="ltr">JSON</bdi>
+              </span>
             </button>
             <button
               onClick={() => backupFileRef.current?.click()}
               className="flex items-center justify-center gap-1.5 rounded-full bg-black/50 py-2.5 text-xs text-white/75 active:scale-[0.98]"
             >
               <Upload size={14} />
-              ورود JSON
+              <span>
+                ورود <bdi dir="ltr">JSON</bdi>
+              </span>
             </button>
             <input
               ref={backupFileRef}
@@ -543,7 +549,9 @@ export default function SettingsSheet(props: Props) {
               className="col-span-2 flex items-center justify-center gap-1.5 rounded-full bg-black/50 py-2.5 text-xs text-white/75 active:scale-[0.98]"
             >
               <FileText size={14} />
-              خروجی همهٔ یادداشت‌ها (.md)
+              <span>
+                خروجی همهٔ یادداشت‌ها (<bdi dir="ltr">.md</bdi>)
+              </span>
             </button>
           </div>
         </section>
@@ -567,7 +575,9 @@ export default function SettingsSheet(props: Props) {
 
         <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-[11px] text-white/30">
           <Info size={12} />
-          Jotty نسخهٔ {APP_VERSION_FA} — همه‌چیز روی دستگاه خودت می‌ماند
+          <span>
+            <bdi dir="ltr">Jotty</bdi> نسخهٔ {APP_VERSION_FA} — همه‌چیز روی دستگاه خودت می‌ماند
+          </span>
         </p>
       </div>
     </Sheet>

@@ -272,7 +272,7 @@ export async function importAnyModelFile(file: File, { onProgress }: { onProgres
     size: file.size,
     sha256: "",
     title: `مدل محلی «${file.name || slug}»`,
-    short: "واردشده از حافظهٔ دستگاه",
+    short: "وارد‌شده از حافظهٔ دستگاه",
     langs: tokens,
     defaultLang: tokens[0] || "",
     custom: true,

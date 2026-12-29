@@ -103,6 +103,46 @@ button {
   font-family: inherit;
 }
 
+/* فیلدهای تاریخ/زمان در کل اپ: متن روشن روی پس‌زمینهٔ تیرهٔ متمایز + آیکون تقویم روشن
+   (رفع مشکل مشکی‌روی‌مشکی در TaskSheet، ReminderSheet و فرم یادآور) */
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"] {
+  color-scheme: dark;
+  color: #ffffff;
+  -webkit-text-fill-color: #ffffff;
+  background-color: #111111;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+input[type="date"]::-webkit-datetime-edit,
+input[type="datetime-local"]::-webkit-datetime-edit,
+input[type="time"]::-webkit-datetime-edit,
+input[type="date"]::-webkit-datetime-edit-text,
+input[type="datetime-local"]::-webkit-datetime-edit-text,
+input[type="time"]::-webkit-datetime-edit-text,
+input[type="date"]::-webkit-datetime-edit-fields-wrapper,
+input[type="datetime-local"]::-webkit-datetime-edit-fields-wrapper,
+input[type="time"]::-webkit-datetime-edit-fields-wrapper {
+  color: #ffffff;
+  -webkit-text-fill-color: #ffffff;
+}
+/* در کروم/اج دسکتاپ با color-scheme:dark آیکون تقویم از قبل روشن است؛
+   در iOS WebKit برای روشن‌کردن آیکون، آن را معکوس می‌کنیم. */
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  opacity: 0.9;
+  cursor: pointer;
+}
+@supports (-webkit-touch-callout: none) {
+  input[type="date"]::-webkit-calendar-picker-indicator,
+  input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+  input[type="time"]::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+    opacity: 0.9;
+  }
+}
+
 button {
   cursor: pointer;
 }

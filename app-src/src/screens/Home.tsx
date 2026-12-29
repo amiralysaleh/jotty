@@ -37,6 +37,7 @@ import {
   shortDate,
 } from "../lib/format";
 import { downloadIcs } from "../lib/ics";
+import { searchIncludes } from "../lib/search";
 import type { Category, ColorKey, Note } from "../lib/types";
 
 type Filter = "all" | "favorite" | "archived" | Category;
@@ -58,6 +59,11 @@ interface Props {
 function toggleList(n: Note) {
   const body = !n.isList && lines(n.body).length < 2 ? n.body.split(/(?<=[.؟!?])\s+/).join("\n") : n.body;
   return { isList: !n.isList, body };
+}
+
+/** تعداد آیتم‌های بازِ یک چک‌لیست — برای توست شفاف تغییر شمار «کارها» */
+function openListCount(body: string, done: string[]) {
+  return lines(body).filter((l) => !done.includes(l)).length;
 }
 
 /* ---------------- تم رنگی کارت‌ها (رنگ اختصاصی هر یادداشت روی پس‌زمینهٔ مشکی) ---------------- */
@@ -487,7 +493,12 @@ export default function Home({
   const active = notes.filter((n) => !n.archived);
   const shown = (filter === "archived" ? notes.filter((n) => n.archived) : active)
     .filter((n) => filter === "all" || filter === "archived" || (filter === "favorite" ? n.favorite : n.category === filter))
-    .filter((n) => (n.title + " " + n.body).toLowerCase().includes(q.trim().toLowerCase()))
+    .filter((n) =>
+      searchIncludes(
+        [n.title, n.body, ...n.done, ...n.highlights, CATEGORIES[n.category]].join(" "),
+        q,
+      ),
+    )
     .sort((a, b) => b.createdAt - a.createdAt);
 
   const pinnedNotes = shown.filter((n) => n.pinned);
@@ -793,15 +804,32 @@ export default function Home({
                     className="flex items-center gap-3 rounded-2xl bg-black/40 px-4 py-3 text-right text-sm text-white/85 active:scale-[0.99]"
                   >
                     <Download size={18} className="text-[#f8a01c]" />
-                    دانلود فایل .ics تقویم
+                    <span>
+                      دانلود فایل <bdi dir="ltr">.ics</bdi> تقویم
+                    </span>
                   </button>
                 )}
 
                 <button
                   onClick={() => {
-                    onUpdate(menuNote.id, toggleList(menuNote));
+                    const patch = toggleList(menuNote);
+                    const openAfter = patch.isList ? openListCount(patch.body, menuNote.done) : 0;
+                    const openBefore = menuNote.isList ? openListCount(menuNote.body, menuNote.done) : 0;
+                    onUpdate(menuNote.id, patch);
                     closeMenu();
-                    toast(menuNote.isList ? "به یادداشت متنی تبدیل شد" : "به چک‌لیست تبدیل شد");
+                    if (patch.isList) {
+                      toast(
+                        openAfter > 0
+                          ? `به چک‌لیست تبدیل شد (${fa(openAfter)} کار باز اضافه شد)`
+                          : "به چک‌لیست تبدیل شد",
+                      );
+                    } else {
+                      toast(
+                        openBefore > 0
+                          ? `به یادداشت متنی تبدیل شد (${fa(openBefore)} کار باز از «کارها» کم شد)`
+                          : "به یادداشت متنی تبدیل شد",
+                      );
+                    }
                   }}
                   className="flex items-center gap-3 rounded-2xl bg-black/40 px-4 py-3 text-right text-sm text-white/85 active:scale-[0.99]"
                 >
@@ -849,9 +877,23 @@ export default function Home({
 
                 <button
                   onClick={() => {
-                    onUpdate(menuNote.id, { archived: !menuNote.archived });
+                    const becameArchived = !menuNote.archived;
+                    const openItems = menuNote.isList ? openListCount(menuNote.body, menuNote.done) : 0;
+                    onUpdate(menuNote.id, { archived: becameArchived });
                     closeMenu();
-                    toast(menuNote.archived ? "از بایگانی خارج شد" : "بایگانی شد");
+                    if (becameArchived) {
+                      toast(
+                        openItems > 0
+                          ? `بایگانی شد (${fa(openItems)} کار باز از «کارها» کم شد)`
+                          : "بایگانی شد",
+                      );
+                    } else {
+                      toast(
+                        openItems > 0
+                          ? `از بایگانی خارج شد (${fa(openItems)} کار باز به «کارها» اضافه شد)`
+                          : "از بایگانی خارج شد",
+                      );
+                    }
                   }}
                   className="flex items-center gap-3 rounded-2xl bg-black/40 px-4 py-3 text-right text-sm text-white/85 active:scale-[0.99]"
                 >

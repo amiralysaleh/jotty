@@ -105,9 +105,11 @@ function TaskSheet({
         <input
           type="datetime-local"
           aria-label="تاریخ و زمان سررسید"
+          data-task-date-input
           value={due}
           onChange={(e) => setDue(e.target.value)}
-          className="mt-2 w-full rounded-2xl bg-black px-4 py-3 text-base text-white outline-none [color-scheme:dark]"
+          style={{ colorScheme: "dark", WebkitTextFillColor: "#fff" }}
+          className="mt-2 w-full rounded-2xl border border-white/15 bg-[#111] px-4 py-3 text-base text-white outline-none [color-scheme:dark]"
         />
         <div className="mt-2 flex flex-wrap gap-2">
           <button
@@ -223,7 +225,7 @@ export default function Todo({
         <header className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-extrabold">کارها</h1>
-            <p className="text-xs text-white/45">{fa(pendingCount)} کار در انتظار</p>
+            <p className="text-xs text-white/45">{fa(pendingCount)} کار باز در انتظار</p>
           </div>
           <button onClick={onSettings} className="btn-round bg-[#171717]" aria-label="تنظیمات">
             <Settings2 size={20} />
@@ -368,7 +370,7 @@ export default function Todo({
             className="flex w-full items-center gap-2 rounded-full bg-white/[0.04] px-4 py-2.5 text-xs text-white/55"
           >
             <span className="flex-1 text-right">
-              انجام‌شده ({fa(doneCount)})
+              انجام‌شده (<bdi>{fa(doneCount)}</bdi>)
             </span>
             {showDone ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
           </button>

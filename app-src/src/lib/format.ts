@@ -66,6 +66,40 @@ export const COLOR_CYCLE: ColorKey[] = ["orange", "blue", "yellow", "sky", "gree
 export const fa = (n: number | string) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[+d]);
 export const faNum = fa;
 
+export const PAST_REMINDER_ERROR = "زمان یادآور نمی‌تواند در گذشته باشد";
+
+/** ایزوله‌کردن یک قطعهٔ لاتین/عددی در متن فارسی تا پرانتزها و جهت متن برعکس نشوند */
+export const ltrIsolate = (s: string | number) => `\u2066${s}\u2069`;
+/** ایزوله‌کردن یک قطعهٔ راست‌به‌چپ (مثلاً محتوای داخل پرانتز) */
+export const rtlIsolate = (s: string | number) => `\u2067${s}\u2069`;
+
+/** یکسان‌سازی نام روزهای هفتهٔ فارسی که از Intl می‌آیند (پنجشنبه ← پنج‌شنبه، یکشنبه ← یک‌شنبه، سه‌شنبه) */
+export function faWeekday(wd: string) {
+  return wd
+    .replace(/^(یک|سه|پنج)\s?شنبه$/, "$1‌شنبه")
+    .replace(/^(دو|چهار)\s?شنبه$/, "$1شنبه");
+}
+
+const isSameYear = (d: Date) => d.getFullYear() === new Date().getFullYear();
+
+/** تاریخ شمسی با ماه/روز — اگر سال با سال جاری فرق داشت، سال هم می‌آید */
+export function dateLabel(d: Date, withWeekday = false) {
+  const opts: Intl.DateTimeFormatOptions = withWeekday
+    ? { weekday: "long", day: "numeric", month: "long", ...(isSameYear(d) ? {} : { year: "numeric" }) }
+    : { day: "numeric", month: "long", ...(isSameYear(d) ? {} : { year: "numeric" }) };
+  try {
+    if (!withWeekday) return d.toLocaleDateString("fa-IR", opts);
+    const parts = new Intl.DateTimeFormat("fa-IR", opts).formatToParts(d);
+    const get = (t: string) => parts.find((p) => p.type === t)?.value || "";
+    const wd = faWeekday(get("weekday"));
+    const md = [get("day"), get("month"), get("year")].filter(Boolean).join(" ");
+    if (wd && md) return `${wd}، ${md}`;
+    return md || wd || d.toLocaleDateString("fa-IR", opts);
+  } catch {
+    return d.toLocaleDateString("fa-IR", opts);
+  }
+}
+
 export const clock = (s: number) => {
   const sec = Math.max(0, Math.round(s));
   return fa(`${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`);
@@ -87,31 +121,18 @@ export function when(ts: number) {
   const time = d.toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" });
   if (diff === 0) return `امروز، ${time}`;
   if (diff === 1) return "دیروز";
-  return d.toLocaleDateString("fa-IR", { month: "long", day: "numeric" });
+  return dateLabel(d);
 }
 
-/** تاریخ کوتاه مثل «سه‌شنبه، ۹ دی» برای فوتر کارت‌ها */
+/** تاریخ کوتاه مثل «سه‌شنبه، ۹ دی» برای فوتر کارت‌ها (با سال اگر سال دیگری باشد) */
 export function shortDate(ts: number) {
-  const d = new Date(ts);
-  try {
-    const parts = new Intl.DateTimeFormat("fa-IR", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-    }).formatToParts(d);
-    const get = (t: string) => parts.find((p) => p.type === t)?.value || "";
-    const wd = get("weekday");
-    const md = [get("day"), get("month")].filter(Boolean).join(" ");
-    return wd && md ? `${wd}، ${md}` : md || wd || when(ts);
-  } catch {
-    return d.toLocaleDateString("fa-IR", { month: "long", day: "numeric" });
-  }
+  return dateLabel(new Date(ts), true);
 }
 
-/** Full date + time, e.g. «۸ دی، ۱۴:۳۰» */
+/** Full date + time, e.g. «۸ دی، ۱۴:۳۰» (با سال اگر سال دیگری باشد) */
 export function whenFull(ts: number) {
   const d = new Date(ts);
-  const date = d.toLocaleDateString("fa-IR", { month: "long", day: "numeric" });
+  const date = dateLabel(d);
   const time = d.toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" });
   return `${date}، ${time}`;
 }
@@ -124,7 +145,7 @@ export function reminderLabel(ts: number) {
   if (diff === 0) return `امروز ${time}`;
   if (diff === -1) return `فردا ${time}`;
   if (diff === 1) return `دیروز ${time}`;
-  return `${d.toLocaleDateString("fa-IR", { month: "long", day: "numeric" })}، ${time}`;
+  return `${dateLabel(d)}، ${time}`;
 }
 
 export function toLocalInput(ts: number) {

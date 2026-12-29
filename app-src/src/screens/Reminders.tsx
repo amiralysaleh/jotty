@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Bell,
   CalendarPlus,
@@ -9,7 +9,7 @@ import {
   StickyNote,
   Sunrise,
 } from "lucide-react";
-import { atTime, fa, lines, reminderLabel, toLocalInput } from "../lib/format";
+import { PAST_REMINDER_ERROR, atTime, fa, lines, reminderLabel, toLocalInput } from "../lib/format";
 import { downloadIcs } from "../lib/ics";
 import type { Note } from "../lib/types";
 
@@ -29,8 +29,20 @@ function reminderTitle(n: Note) {
 export default function Reminders({ notes, onAddReminder, onUpdateNote, onOpenNote, onSettings, toast }: Props) {
   const [text, setText] = useState("");
   const [whenVal, setWhenVal] = useState(() => toLocalInput(Date.now() + 3600000));
+  const [error, setError] = useState("");
+  const submittingRef = useRef(false);
 
   const now = Date.now();
+  const parsedWhen = new Date(whenVal).getTime();
+  const isPast = Number.isFinite(parsedWhen) && parsedWhen < now;
+
+  const changeWhen = (v: string) => {
+    setWhenVal(v);
+    const t = new Date(v).getTime();
+    if (!v || !Number.isFinite(t)) setError("زمان یادآور را مشخص کن");
+    else if (t < Date.now()) setError(PAST_REMINDER_ERROR);
+    else setError("");
+  };
   const endToday = useMemo(() => {
     const d = new Date();
     d.setHours(23, 59, 59, 999);
@@ -51,14 +63,28 @@ export default function Reminders({ notes, onAddReminder, onUpdateNote, onOpenNo
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     const t = text.trim();
     const ts = new Date(whenVal).getTime();
-    if (!t || !Number.isFinite(ts)) {
+    if (!t || !whenVal || !Number.isFinite(ts)) {
       toast("متن و زمان یادآور را مشخص کن");
       return;
     }
+    if (ts < Date.now()) {
+      setError(PAST_REMINDER_ERROR);
+      toast(PAST_REMINDER_ERROR);
+      return;
+    }
+    submittingRef.current = true;
+    window.setTimeout(() => {
+      submittingRef.current = false;
+    }, 500);
     onAddReminder(t, ts);
+    // فرم بلافاصله بعد از ثبت کامل خالی و برای یادآور بعدی آماده می‌شود
     setText("");
+    setWhenVal(toLocalInput(Date.now() + 3600000));
+    setError("");
+    toast("یادآور ثبت شد");
   };
 
   const snooze = (n: Note, mins: number) => {
@@ -154,7 +180,7 @@ export default function Reminders({ notes, onAddReminder, onUpdateNote, onOpenNo
           className="inline-flex items-center gap-1 rounded-full bg-white/[0.07] px-2.5 py-1.5 text-[11px] text-white/70 active:scale-95"
         >
           <Download size={11} />
-          ics
+          <bdi dir="ltr">ics</bdi>
         </button>
         <button
           type="button"
@@ -202,44 +228,54 @@ export default function Reminders({ notes, onAddReminder, onUpdateNote, onOpenNo
             <input
               type="datetime-local"
               aria-label="زمان یادآور جدید"
+              data-reminder-input
               value={whenVal}
-              onChange={(e) => setWhenVal(e.target.value)}
-              className="min-w-0 flex-1 rounded-xl bg-black px-3 py-2 text-sm text-white outline-none [color-scheme:dark]"
+              min={toLocalInput(now)}
+              onChange={(e) => changeWhen(e.target.value)}
+              style={{ colorScheme: "dark", WebkitTextFillColor: "#fff" }}
+              className="min-w-0 flex-1 rounded-xl border border-white/15 bg-[#111] px-3 py-2 text-sm text-white outline-none [color-scheme:dark]"
             />
             <button
               type="submit"
               aria-label="ثبت یادآور"
-              className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#f8a01c] px-4 py-2 text-sm font-bold text-black active:scale-95"
+              data-action="add-reminder"
+              disabled={isPast}
+              className="flex shrink-0 items-center gap-1.5 rounded-full bg-[#f8a01c] px-4 py-2 text-sm font-bold text-black active:scale-95 disabled:opacity-45"
             >
               <CalendarPlus size={16} />
               ثبت
             </button>
           </div>
+          {(error || isPast) && (
+            <p data-error="past-reminder" role="alert" className="mt-2 text-xs font-medium leading-5 text-[#ff8a8f]">
+              {error || PAST_REMINDER_ERROR}
+            </p>
+          )}
           <div className="mt-2 flex flex-wrap gap-1.5">
             <button
               type="button"
-              onClick={() => setWhenVal(toLocalInput(Date.now() + 15 * 60000))}
+              onClick={() => changeWhen(toLocalInput(Date.now() + 15 * 60000))}
               className="rounded-full border border-white/15 px-2.5 py-1 text-[11px] text-white/60"
             >
               ۱۵ دقیقه دیگر
             </button>
             <button
               type="button"
-              onClick={() => setWhenVal(toLocalInput(Date.now() + 3600000))}
+              onClick={() => changeWhen(toLocalInput(Date.now() + 3600000))}
               className="rounded-full border border-white/15 px-2.5 py-1 text-[11px] text-white/60"
             >
               ۱ ساعت دیگر
             </button>
             <button
               type="button"
-              onClick={() => setWhenVal(toLocalInput(atTime(new Date(), new Date().getHours() < 21 ? 0 : 1, 21, 0)))}
+              onClick={() => changeWhen(toLocalInput(atTime(new Date(), new Date().getHours() < 21 ? 0 : 1, 21, 0)))}
               className="rounded-full border border-white/15 px-2.5 py-1 text-[11px] text-white/60"
             >
               امشب ۲۱:۰۰
             </button>
             <button
               type="button"
-              onClick={() => setWhenVal(toLocalInput(atTime(new Date(), 1, 9, 0)))}
+              onClick={() => changeWhen(toLocalInput(atTime(new Date(), 1, 9, 0)))}
               className="rounded-full border border-white/15 px-2.5 py-1 text-[11px] text-white/60"
             >
               فردا ۹:۰۰
@@ -276,7 +312,10 @@ export default function Reminders({ notes, onAddReminder, onUpdateNote, onOpenNo
 
         <p className="mt-6 flex items-start gap-2 rounded-2xl border border-white/[0.07] bg-white/[0.03] p-3 text-[11px] leading-5 text-white/40">
           <StickyNote size={13} className="mt-0.5 shrink-0" />
-          برای زنگ خوردن مطمئن وقتی Jotty کاملاً بسته است، از دکمهٔ «ics» پایین هر یادآور استفاده کن تا در تقویم گوشی ثبت شود.
+          <span>
+            برای زنگ خوردن مطمئن وقتی <bdi dir="ltr">Jotty</bdi> کاملاً بسته است، از دکمهٔ «<bdi dir="ltr">ics</bdi>»
+            پایین هر یادآور استفاده کن تا در تقویم گوشی ثبت شود.
+          </span>
         </p>
       </div>
     </div>

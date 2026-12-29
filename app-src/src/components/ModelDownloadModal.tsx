@@ -108,7 +108,8 @@ export default function ModelDownloadModal({ pack, dl, onStart, onClose, onImpor
               وارد کردن فایل
             </button>
             <p className="mt-2 text-[11px] leading-5 text-white/40">
-              فایل «.tzf.gz» یا «.tzf» مدل را از حافظهٔ دستگاه انتخاب کن. این گزینه از تنظیمات هم همیشه در دسترس است.
+              فایل «<bdi dir="ltr">.tzf.gz</bdi>» یا «<bdi dir="ltr">.tzf</bdi>» مدل را از حافظهٔ دستگاه انتخاب کن.
+              این گزینه از تنظیمات هم همیشه در دسترس است.
             </p>
           </div>
         )}
