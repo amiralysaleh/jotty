@@ -248,19 +248,45 @@ export class DictationController {
     return { liveText, chunks, pcm, durationSec: pcm.length / 16000 };
   }
 
-  /** پاس دوم: رونویسی کل صدای ضبط‌شده با دقت بالاتر (beam پیش‌فرض کتابخانه) */
+  /**
+   * پاس دوم: رونویسی کل صدای ضبط‌شده با دقت بالاتر.
+   * beam را از تنظیمات «دقت بازبینی نهایی» می‌گیرد (۴ استاندارد / ۸ دقیق)؛ پیش‌فرض کتابخانه ۴ است.
+   */
   async refine(
     pcm: Float32Array,
     packId: string,
     lang: string,
-    { onProgress = null }: { onProgress?: ((p: number) => void) | null } = {},
+    {
+      beam,
+      onProgress = null,
+      onPreview = null,
+    }: {
+      beam?: number;
+      onProgress?: ((p: number) => void) | null;
+      onPreview?: ((text: string) => void) | null;
+    } = {},
   ) {
     const pack = getPack(packId);
     if (!pack) throw new Error("بستهٔ مدل نامعتبر است.");
     const copy = pcm.slice();
+    const acc: AsrWord[] = [];
+    let lastPreview = "";
+    let lastProgress = -1;
     const res = await engine.transcribePcm(pack.file, lang || pack.defaultLang || "", copy, {
+      beam,
       onPiece: (piece) => {
-        if (typeof piece.progress === "number") onProgress?.(piece.progress);
+        if (Array.isArray(piece.words) && piece.words.length) {
+          acc.push(...piece.words);
+          const text = wordsToText(acc).trim();
+          if (text && text !== lastPreview) {
+            lastPreview = text;
+            onPreview?.(text);
+          }
+        }
+        if (typeof piece.progress === "number" && piece.progress !== lastProgress) {
+          lastProgress = piece.progress;
+          onProgress?.(piece.progress);
+        }
       },
     });
     return {

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Mic, Pause, Play, X } from "lucide-react";
+import { Check, Loader2, Mic, Pause, Play, X } from "lucide-react";
 import Mascot from "../components/Mascot";
 import { clock, fa, join, words } from "../lib/format";
 import { applyCommands, PUNCTUATION_HINT_EN, PUNCTUATION_HINT_FA } from "../lib/punctuation";
 import { dictation } from "../lib/dictation";
 import { concatFloat32 } from "../lib/recorder";
-import type { ModelPack } from "../lib/tinyasr";
+import { refineBeamFor, type ModelPack } from "../lib/tinyasr";
 import type { AppSettings } from "../lib/types";
 
-type Phase = "starting" | "listening" | "paused" | "refining" | "error";
+type Phase = "starting" | "listening" | "paused" | "refining" | "reviewed" | "error";
 
 interface Props {
   pack: ModelPack;
@@ -28,6 +28,9 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
   const [elapsed, setElapsed] = useState(0);
   const [hearing, setHearing] = useState(false);
   const [err, setErr] = useState("");
+  const [refineProgress, setRefineProgress] = useState(0);
+  const [refinePreview, setRefinePreview] = useState("");
+  const [skipReady, setSkipReady] = useState(false);
 
   const accTextRef = useRef("");
   const accPcmRef = useRef<Float32Array[]>([]);
@@ -35,15 +38,20 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
   const sessionStartRef = useRef(0);
   const langRef = useRef(lang);
   const commandsRef = useRef(settings.commands);
+  const settingsRef = useRef(settings);
   const levelRef = useRef(0);
   const lastLevelAt = useRef(0);
   const hearTimer = useRef(0);
+  const doneTimer = useRef(0);
   const boxRef = useRef<HTMLDivElement>(null);
   const savingRef = useRef(false);
+  const skipRef = useRef(false);
+  const bestTextRef = useRef("");
   const mountedRef = useRef(true);
 
   langRef.current = lang;
   commandsRef.current = settings.commands;
+  settingsRef.current = settings;
 
   const markHearing = useCallback(() => {
     setHearing(true);
@@ -103,6 +111,7 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
     return () => {
       mountedRef.current = false;
       window.clearTimeout(hearTimer.current);
+      window.clearTimeout(doneTimer.current);
       void dictation.stop();
     };
   }, [startSession]);
@@ -140,7 +149,7 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
   }, []);
 
   const pause = useCallback(async () => {
-    if (phase === "refining" || phase === "paused" || phase === "error") return;
+    if (phase === "refining" || phase === "reviewed" || phase === "paused" || phase === "error") return;
     await collectSession();
     if (mountedRef.current) setPhase("paused");
   }, [phase, collectSession]);
@@ -152,7 +161,7 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
 
   const switchLang = useCallback(
     async (code: string) => {
-      if (code === langRef.current || phase === "refining" || savingRef.current) return;
+      if (code === langRef.current || phase === "refining" || phase === "reviewed" || savingRef.current) return;
       const wasLive = phase === "listening" || phase === "starting";
       if (wasLive) {
         await pause();
@@ -165,7 +174,7 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
   );
 
   const cancel = useCallback(async () => {
-    if (savingRef.current) return;
+    if (savingRef.current || phase === "refining" || phase === "reviewed") return;
     savingRef.current = true;
     try {
       await dictation.stop();
@@ -174,23 +183,59 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
     }
     savingRef.current = false;
     onCancel();
-  }, [onCancel]);
+  }, [onCancel, phase]);
+
+  /** رد کردن سریع از پاس دوم: همین متن فعلی/پیش‌نمایش را بردار و برو ویرایشگر */
+  const skipRefine = useCallback(() => {
+    if (phase !== "refining" || !skipReady || skipRef.current) return;
+    const text = (bestTextRef.current || accTextRef.current).trim();
+    if (!text) return;
+    skipRef.current = true;
+    window.clearTimeout(doneTimer.current);
+    const pcm = concatFloat32(accPcmRef.current);
+    onDone({ text, seconds: pcm.length / 16000, pcm });
+  }, [phase, skipReady, onDone]);
 
   const save = useCallback(async () => {
-    if (savingRef.current) return;
+    if (savingRef.current || phase === "refining" || phase === "reviewed") return;
     savingRef.current = true;
+    skipRef.current = false;
+    // سریع‌ترین بازخورد: همان لحظهٔ زدن دکمه، مسکات و پیام بازبینی را نشان بده
+    setPhase("refining");
+    setRefineProgress(0);
+    setRefinePreview("");
+    setSkipReady(false);
     try {
       if (dictation.isBusy) await collectSession();
       const pcm = concatFloat32(accPcmRef.current);
       let text = accTextRef.current.trim();
+      bestTextRef.current = text;
+      if (text) setSkipReady(true);
       if (pcm.length > 8000) {
-        if (mountedRef.current) setPhase("refining");
+        const beam = refineBeamFor(settingsRef.current.refineQuality);
         try {
-          const ref = await dictation.refine(pcm, pack.id, langRef.current);
+          const ref = await dictation.refine(pcm, pack.id, langRef.current, {
+            beam,
+            onProgress: (p) => {
+              if (mountedRef.current && !skipRef.current) setRefineProgress(p);
+            },
+            onPreview: (t) => {
+              if (!mountedRef.current || skipRef.current) return;
+              const clean = applyCommands(t, langRef.current, commandsRef.current).trim() || t;
+              bestTextRef.current = clean;
+              setRefinePreview(t);
+            },
+          });
+          if (skipRef.current || !mountedRef.current) return;
           const refined = applyCommands(ref.text || "", langRef.current, commandsRef.current).trim();
-          if (refined) text = refined;
+          if (refined) {
+            text = refined;
+            bestTextRef.current = refined;
+          }
+          if (mountedRef.current) setRefineProgress(1);
         } catch (e) {
           console.warn("پاس دوم ناموفق بود؛ متن زنده استفاده می‌شود:", e);
+          if (skipRef.current || !mountedRef.current) return;
         }
       }
       if (!text) {
@@ -198,46 +243,62 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
         onCancel();
         return;
       }
+      // یک لحظهٔ کوتاه «انجام شد» روی مسکات، بعد رفتن به ویرایشگر با متن نهایی
+      if (mountedRef.current && !skipRef.current) {
+        setPhase("reviewed");
+        await new Promise<void>((resolve) => {
+          doneTimer.current = window.setTimeout(resolve, 420);
+        });
+      }
+      if (skipRef.current || !mountedRef.current) return;
       onDone({ text, seconds: pcm.length / 16000, pcm });
     } finally {
       savingRef.current = false;
     }
-  }, [collectSession, pack.id, onCancel, onDone]);
+  }, [phase, collectSession, pack.id, onCancel, onDone]);
 
   const live = phase === "listening";
-  const busySaving = phase === "refining";
-  const fullText = finalText + (interimText ? (finalText ? " " : "") + interimText : "");
+  const busyRefining = phase === "refining";
+  const busySaving = phase === "refining" || phase === "reviewed";
+  const shownText = busyRefining ? refinePreview || finalText : finalText;
+  const shownInterim = busyRefining ? "" : interimText;
+  const fullText = shownText + (shownInterim ? (shownText ? " " : "") + shownInterim : "");
   const wordCount = words(fullText);
 
-  const mascotState = busySaving || savingRef.current
-    ? "thinking"
-    : phase === "error"
-      ? "blocked"
-      : phase === "paused"
-        ? "waiting"
-        : phase === "starting"
-          ? "thinking"
-          : live && hearing
-            ? "working"
-            : "idle";
+  const mascotState = phase === "reviewed"
+    ? "done"
+    : phase === "refining"
+      ? "thinking"
+      : phase === "error"
+        ? "blocked"
+        : phase === "paused"
+          ? "waiting"
+          : phase === "starting"
+            ? "thinking"
+            : live && hearing
+              ? "working"
+              : "idle";
 
   const status =
-    phase === "refining"
-      ? "دارم مرتبش می‌کنم…"
-      : phase === "starting"
-        ? "دارم آماده می‌شم…"
-        : phase === "listening"
-          ? "دارم گوش می‌دم…"
-          : phase === "paused"
-            ? "مکث"
-            : phase === "error"
-              ? "یه مشکلی پیش اومد"
-              : "آماده…";
+    phase === "reviewed"
+      ? "بازبینی تمام شد"
+      : phase === "refining"
+        ? "دارم با دقت بیشتری بازبینی می‌کنم…"
+        : phase === "starting"
+          ? "دارم آماده می‌شم…"
+          : phase === "listening"
+            ? "دارم گوش می‌دم…"
+            : phase === "paused"
+              ? "مکث"
+              : phase === "error"
+                ? "یه مشکلی پیش اومد"
+                : "آماده…";
 
   const bars = useMemo(() => Array.from({ length: 28 }, (_, i) => i), []);
 
   return (
     <div
+      data-phase={phase}
       className="rise absolute inset-0 z-30 flex flex-col bg-black"
       style={{
         paddingTop: "calc(var(--sat) + 16px)",
@@ -247,7 +308,12 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
       }}
     >
       <div className="flex items-center justify-between gap-2">
-        <button onClick={cancel} className="btn-round bg-[#1b1b1b]" aria-label="انصراف">
+        <button
+          onClick={() => void cancel()}
+          disabled={busySaving}
+          className="btn-round bg-[#1b1b1b] disabled:opacity-40"
+          aria-label="انصراف"
+        >
           <X size={20} />
         </button>
         <div className="min-w-0 max-w-44 truncate text-sm text-white/50">
@@ -281,10 +347,41 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
           mood={(live && hearing) || busySaving ? "happy" : "neutral"}
           follow
         />
-        <div className="mt-2 text-center text-sm text-white/60" aria-live="polite">
-          {status}
-        </div>
-        <div className="font-display text-3xl">{clock(elapsed)}</div>
+        {phase === "refining" ? (
+          <div
+            data-refine-status
+            role="status"
+            aria-live="polite"
+            className="mt-2 flex flex-col items-center text-center"
+          >
+            <div className="text-base font-bold text-white">دارم با دقت بیشتری بازبینی می‌کنم…</div>
+            <div className="mt-1 text-xs text-white/55">مرتب‌سازی کلمات و اصلاح متن</div>
+            <div
+              data-refine-progress
+              role="progressbar"
+              aria-label="پیشرفت بازبینی"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(refineProgress * 100)}
+              className="mt-2.5 h-1.5 w-44 overflow-hidden rounded-full bg-white/10"
+            >
+              <div
+                className="h-full rounded-full bg-[#f8a01c] transition-[width] duration-200"
+                style={{ width: `${Math.max(6, Math.round(refineProgress * 100))}%` }}
+              />
+            </div>
+          </div>
+        ) : phase === "reviewed" ? (
+          <div data-refine-status className="pop mt-2 flex flex-col items-center text-center" aria-live="polite">
+            <div className="text-base font-bold text-white">بازبینی تمام شد</div>
+            <div className="mt-1 text-xs text-white/55">متن نهایی آماده‌ست</div>
+          </div>
+        ) : (
+          <div className="mt-2 text-center text-sm text-white/60" aria-live="polite">
+            {status}
+          </div>
+        )}
+        <div className="mt-1 font-display text-3xl">{clock(elapsed)}</div>
       </div>
 
       <div
@@ -305,12 +402,18 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
           </div>
         )}
         {fullText ? (
-          <p dir="auto" className="text-xl leading-10 font-medium whitespace-pre-wrap">
-            {finalText}
-            {interimText && (
+          <p
+            dir="auto"
+            data-paper-text
+            className={`text-xl leading-10 font-medium whitespace-pre-wrap transition-opacity duration-200 ${
+              busyRefining ? "opacity-80" : "opacity-100"
+            }`}
+          >
+            {shownText}
+            {shownInterim && (
               <>
-                {finalText ? " " : ""}
-                <span className="rounded-md bg-[#FFD23F] box-decoration-clone">{interimText}</span>
+                {shownText ? " " : ""}
+                <span className="rounded-md bg-[#FFD23F] box-decoration-clone">{shownInterim}</span>
               </>
             )}
             {live && <span className="caret" />}
@@ -318,8 +421,8 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
         ) : (
           !err && (
             <div className="text-lg leading-9 text-black/40">
-              هرچی تو ذهنت هست بگو…
-              {settings.commands && (
+              {busyRefining ? "متن در حال آماده‌سازی…" : "هرچی تو ذهنت هست بگو…"}
+              {settings.commands && !busyRefining && (
                 <p className="mt-4 text-xs leading-6">
                   {/^en/i.test(lang) ? PUNCTUATION_HINT_EN : PUNCTUATION_HINT_FA}
                 </p>
@@ -328,6 +431,18 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
           )
         )}
       </div>
+
+      {phase === "refining" && (
+        <button
+          type="button"
+          data-skip-refine
+          onClick={skipRefine}
+          disabled={!skipReady}
+          className="mx-auto mt-3 rounded-full bg-white/10 px-4 py-1.5 text-xs text-white/70 transition active:scale-95 disabled:opacity-40"
+        >
+          استفاده از متن فعلی
+        </button>
+      )}
 
       <div className="flex h-12 items-center justify-center gap-1" aria-hidden>
         {bars.map((i) => {
@@ -348,14 +463,17 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
           {`${fa(wordCount)} کلمه`}
         </div>
         <button
-          disabled={phase === "refining" || phase === "error"}
+          data-main-control
+          disabled={busySaving || phase === "error"}
           onClick={togglePause}
           className={`grid size-20 place-items-center rounded-full transition active:scale-90 disabled:opacity-40 ${
             live ? "bg-white text-black" : "bg-[#f8a01c] text-black"
           }`}
           aria-label={live || phase === "starting" ? "مکث" : "ادامهٔ ضبط"}
         >
-          {live || phase === "starting" ? (
+          {phase === "refining" ? (
+            <Loader2 size={30} className="animate-spin" />
+          ) : live || phase === "starting" ? (
             <Pause size={30} fill="currentColor" />
           ) : phase === "paused" ? (
             <Play size={30} fill="currentColor" />
@@ -365,8 +483,9 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
         </button>
         <div className="flex w-20 justify-center">
           <button
+            data-save
             onClick={() => void save()}
-            disabled={!finalText.trim() || phase === "refining" || phase === "starting"}
+            disabled={!finalText.trim() || busySaving || phase === "starting"}
             className="btn-round size-14! bg-[#B5E37A] text-black disabled:opacity-30"
             aria-label="ذخیره"
           >

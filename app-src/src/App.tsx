@@ -35,6 +35,7 @@ import {
   getPack,
   importAnyModelFile,
   listCachedModelFiles,
+  refineBeamFor,
   registerCustomPack,
   type ModelPack,
 } from "./lib/tinyasr";
@@ -758,7 +759,9 @@ export default function App() {
         await engine.ensureModel(packId);
         const { pcm, durationSec } = await decodeAudioFile(file);
         const lang = st.settings.langByPack[packId] || pack.defaultLang || "";
-        const res = await engine.transcribePcm(pack.file, lang, pcm.slice());
+        const res = await engine.transcribePcm(pack.file, lang, pcm.slice(), {
+          beam: refineBeamFor(st.settings.refineQuality),
+        });
         const text = applyCommands(wordsToText(res.words), lang, st.settings.commands).trim();
         if (!text) {
           toast("چیزی از این فایل صوتی شنیده نشد");

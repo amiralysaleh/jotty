@@ -356,6 +356,47 @@ export default function SettingsSheet(props: Props) {
             )}
           </div>
 
+          <div className="mt-4 border-t border-white/10 pt-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="text-sm">دقت بازبینی نهایی</div>
+              <span className="text-[11px] text-white/35">بعد از توقف ضبط</span>
+            </div>
+            <div
+              role="group"
+              aria-label="دقت بازبینی نهایی"
+              data-refine-quality-group
+              className="mt-2 grid grid-cols-2 gap-1 rounded-full bg-black/50 p-1 text-xs"
+            >
+              <button
+                type="button"
+                data-refine-quality="standard"
+                aria-pressed={settings.refineQuality === "standard"}
+                onClick={() => onPatchSettings({ refineQuality: "standard" })}
+                className={`rounded-full py-2 font-bold transition ${
+                  settings.refineQuality === "standard" ? "bg-white text-black" : "text-white/55"
+                }`}
+              >
+                استاندارد
+              </button>
+              <button
+                type="button"
+                data-refine-quality="accurate"
+                aria-pressed={settings.refineQuality !== "standard"}
+                onClick={() => onPatchSettings({ refineQuality: "accurate" })}
+                className={`rounded-full py-2 font-bold transition ${
+                  settings.refineQuality !== "standard" ? "bg-white text-black" : "text-white/55"
+                }`}
+              >
+                دقیق (پیش‌فرض)
+              </button>
+            </div>
+            <div className="mt-2 text-[11px] leading-5 text-white/40">
+              {settings.refineQuality === "standard"
+                ? "سریع‌تر — مناسب گوشی‌های قدیمی‌تر"
+                : "دقیق‌تر و کمی کندتر — متن یک بار دیگر با دقت بیشتری ویرایش می‌شود"}
+            </div>
+          </div>
+
           <div className="mt-4 flex items-center justify-between gap-4 border-t border-white/10 pt-3">
             <div className="min-w-0">
               <div className="text-sm">فرمان‌های صوتی</div>

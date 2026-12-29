@@ -11,6 +11,18 @@ export type ModelPack = typeof MODEL_CATALOG[number] & { custom?: boolean };
 export const MODEL_CACHE = "tinyasr-models-v1";
 const CACHE_PREFIX = "__tinyasr_model_cache__/";
 
+/* ---------- beam پاس دوم (بازبینی نهایی) ----------
+   قرارداد TinyASR: ۰ = پیش‌فرض کتابخانه (beam=4)، ۱ = حریصانه/سریع برای پخش زنده.
+   موتور سقف سختی برای beam ندارد؛ برای «استاندارد» همان ۴ و برای «دقیق (پیش‌فرض)» ۸ (دو برابر پهنای جست‌وجو) —
+   دو برابر پهن‌تر از پیش‌فرض ولی هنوز چند ثانیه‌ای روی WASM تک‌رشته. worker هم با سقف BEAM_MAX=16 مهارش می‌کند. */
+export const REFINE_BEAM_STANDARD = 4;
+export const REFINE_BEAM_ACCURATE = 8;
+export const REFINE_BEAM_MAX = 16;
+
+export function refineBeamFor(quality?: string | null): number {
+  return quality === "standard" ? REFINE_BEAM_STANDARD : REFINE_BEAM_ACCURATE;
+}
+
 const MODEL_DIR_HF = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models/";
 export const MODEL_MIRRORS = [MODEL_DIR_HF, "https://hf-mirror.com/TelegramMessenger/TinyASR/resolve/main/models/"];
 

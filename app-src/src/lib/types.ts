@@ -48,12 +48,16 @@ export interface CustomModelEntry {
   defaultLang: string;
 }
 
+export type RefineQuality = "standard" | "accurate";
+
 export interface AppSettings {
   /** settings schema version; 2 means saveAudio was explicitly chosen by the user */
   settingsVersion: 2;
   activeModel: string;
   /** chosen recognition language code per model pack id */
   langByPack: Record<string, string>;
+  /** دقت پاس دوم (بازبینی نهایی): استاندارد = beam 4، دقیق (پیش‌فرض) = beam 8 */
+  refineQuality: RefineQuality;
   /** voice punctuation commands («نقطه» → «.» …) */
   commands: boolean;
   /** save the recorded WAV next to the note (default OFF) */

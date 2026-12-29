@@ -43,7 +43,9 @@ let M = 0;                // اشاره‌گر مدل نشست فعلی
 let fileBusy = false;
 
 const SESSION_BEAM = 1;   // greedy برای پخش زنده (سریع)
-const FILE_BEAM_DEFAULT = 0; // ۰ = مقدار پیش‌فرض کتابخانه (beam=4) برای پاس دوم با دقت بالاتر
+const FILE_BEAM_DEFAULT = 0; // ۰ = مقدار پیش‌فرض کتابخانه (beam=4) برای پاس دوم
+const BEAM_MAX = 16;      // سقف امن اپ: کتابخانه سقف ندارد، ولی بالاتر از این روی WASM تک‌رشته خیلی کند است
+const clampBeam = (b) => Math.max(1, Math.min(BEAM_MAX, Math.floor(b)));
 
 function mem() {
   return new Uint8Array(MEM.buffer);
@@ -281,7 +283,7 @@ self.onmessage = async (evt) => {
       freeSession();
       M = models.get(m.file);
       if (!M) throw new Error('مدل ' + m.file + ' در موتور بارگذاری نشده است.');
-      S = createSession(M, m.lang, typeof m.beam === 'number' ? m.beam : SESSION_BEAM);
+      S = createSession(M, m.lang, typeof m.beam === 'number' && Number.isFinite(m.beam) ? clampBeam(m.beam) : SESSION_BEAM);
       self.postMessage({ type: 'started', file: m.file, lang: m.lang });
     } else if (m.type === 'audio') {
       if (!S) return;
@@ -307,7 +309,7 @@ self.onmessage = async (evt) => {
       if (!M) throw new Error('مدل ' + m.file + ' در موتور بارگذاری نشده است.');
       fileBusy = true;
       try {
-        transcribeFile(M, m.lang, m.x, typeof m.beam === 'number' ? m.beam : FILE_BEAM_DEFAULT);
+        transcribeFile(M, m.lang, m.x, typeof m.beam === 'number' && Number.isFinite(m.beam) ? clampBeam(m.beam) : FILE_BEAM_DEFAULT);
       } finally {
         fileBusy = false;
       }

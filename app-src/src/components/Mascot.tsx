@@ -62,6 +62,8 @@ export default function Mascot({ size = 120, state = "idle", mood = "neutral", f
     <div
       ref={el}
       aria-hidden
+      data-mascot-state={state}
+      data-mascot-mood={mood}
       className={`shrink-0 ${className || ""}`}
       style={{ width: size, height: size }}
     />
