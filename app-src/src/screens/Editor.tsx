@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Archive,
   ArchiveRestore,
@@ -19,10 +19,9 @@ import {
   X,
 } from "lucide-react";
 import CategoryIcon from "../components/CategoryIcon";
-import Sheet from "../components/Sheet";
+import ReminderSheet from "../components/ReminderSheet";
 import { CATEGORIES, COLORS, autoTitle, clock, fa, flip, lines, reminderLabel, when, words } from "../lib/format";
 import { downloadIcs } from "../lib/ics";
-import { firstReminderSuggestion } from "../lib/smart";
 import { getAudio } from "../lib/store";
 import type { Category, ColorKey, Note } from "../lib/types";
 
@@ -37,118 +36,6 @@ interface Props {
 }
 
 const SIZES = [15, 18, 22];
-
-function toLocalInput(ts: number) {
-  const d = new Date(ts);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-function atTime(base: Date, addDays: number, hour: number, minute = 0) {
-  const d = new Date(base);
-  d.setDate(d.getDate() + addDays);
-  d.setHours(hour, minute, 0, 0);
-  return d.getTime();
-}
-
-function ReminderSheet({
-  note,
-  onSave,
-  onClose,
-}: {
-  note: Note;
-  onSave: (ts: number | null) => void;
-  onClose: () => void;
-}) {
-  const suggestion = useMemo(() => firstReminderSuggestion(note.body), [note.body]);
-  const now = Date.now();
-  const tonight = atTime(new Date(now), new Date(now).getHours() < 21 ? 0 : 1, 21, 0);
-  const tomorrow = atTime(new Date(now), 1, 9, 0);
-  const [value, setValue] = useState(() => toLocalInput(note.reminderAt || suggestion?.dueAt || now + 3600000));
-
-  const apply = () => {
-    const t = new Date(value).getTime();
-    if (!Number.isFinite(t)) return;
-    onSave(t);
-    onClose();
-  };
-
-  const quick = (ts: number) => setValue(toLocalInput(ts));
-
-  return (
-    <Sheet label="یادآور" onClose={onClose}>
-      <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-white/15" />
-      <h2 className="text-lg font-extrabold">یادآور</h2>
-      <p className="mt-1 text-xs leading-5 text-white/45">
-        وقتش رو انتخاب کن یا فایل تقویم (.ics) رو به تقویم گوشی اضافه کن.
-      </p>
-
-      <input
-        type="datetime-local"
-        aria-label="تاریخ و ساعت یادآور"
-        value={value}
-        onChange={(e) => setValue(e.target.value)}
-        className="mt-4 w-full rounded-2xl bg-black px-4 py-3 text-base text-white outline-none [color-scheme:dark]"
-      />
-
-      <div className="no-scrollbar -mx-1 mt-3 flex gap-2 overflow-x-auto px-1">
-        <button
-          onClick={() => quick(now + 3600000)}
-          className="shrink-0 rounded-full border border-white/15 px-3 py-1.5 text-xs text-white/70"
-        >
-          ۱ ساعت دیگر
-        </button>
-        <button
-          onClick={() => quick(tonight)}
-          className="shrink-0 rounded-full border border-white/15 px-3 py-1.5 text-xs text-white/70"
-        >
-          امشب ۲۱:۰۰
-        </button>
-        <button
-          onClick={() => quick(tomorrow)}
-          className="shrink-0 rounded-full border border-white/15 px-3 py-1.5 text-xs text-white/70"
-        >
-          فردا ۹:۰۰
-        </button>
-      </div>
-
-      {suggestion && suggestion.dueAt && (
-        <button
-          onClick={() => quick(suggestion.dueAt!)}
-          className="mt-3 flex w-full items-center justify-between gap-2 rounded-2xl bg-[#f8a01c]/15 px-4 py-3 text-right text-xs text-[#ffd79a]"
-        >
-          <span className="min-w-0">
-            <span className="block text-white/50">پیشنهاد از متن یادداشت</span>
-            <span className="block truncate font-bold">{suggestion.title}</span>
-          </span>
-          <span className="shrink-0 rounded-full bg-[#f8a01c] px-3 py-1.5 font-bold text-black">
-            {reminderLabel(suggestion.dueAt)}
-          </span>
-        </button>
-      )}
-
-      <div className="mt-5 flex gap-2">
-        {note.reminderAt && (
-          <button
-            onClick={() => {
-              onSave(null);
-              onClose();
-            }}
-            className="rounded-full bg-white/10 px-4 py-3 text-sm text-white/70"
-          >
-            حذف
-          </button>
-        )}
-        <button
-          onClick={apply}
-          className="flex-1 rounded-full bg-[#f8a01c] py-3 font-bold text-black active:scale-95"
-        >
-          ثبت یادآور
-        </button>
-      </div>
-    </Sheet>
-  );
-}
 
 function useAudioPlayer(audioId: string | null) {
   const [hasAudio, setHasAudio] = useState(false);
@@ -234,7 +121,11 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
     <div className="slide absolute inset-0 z-10 flex flex-col text-[#1c1a12]" style={{ background: tone.paper }}>
       <div
         className="flex items-center gap-2 px-4 pb-1"
-        style={{ paddingTop: "max(1.25rem, env(safe-area-inset-top))" }}
+        style={{
+          paddingTop: "calc(var(--sat) + 10px)",
+          paddingLeft: "calc(1rem + var(--sal))",
+          paddingRight: "calc(1rem + var(--sar))",
+        }}
       >
         <button onClick={onBack} className="btn-round bg-black/5" aria-label="بازگشت">
           <ArrowRight size={20} />
@@ -266,7 +157,10 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
         </button>
       </div>
 
-      <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6">
+      <div
+        className="no-scrollbar min-h-0 flex-1 overflow-y-auto pt-4 pb-6"
+        style={{ paddingLeft: "calc(1.5rem + var(--sal))", paddingRight: "calc(1.5rem + var(--sar))" }}
+      >
         <div className="flex items-center gap-2 text-xs text-black/50">
           <span className="grid size-10 place-items-center rounded-xl" style={{ background: tone.bg, color: tone.ink }}>
             <CategoryIcon category={note.category} />
@@ -423,7 +317,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
 
       <div
         className="rounded-t-[32px] bg-black px-4 pt-3 text-white"
-        style={{ paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
+        style={{ paddingBottom: "calc(var(--sab) + 14px)" }}
       >
         <div className="flex items-center justify-between gap-1">
           <button
@@ -506,7 +400,9 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
 
       {reminderOpen && (
         <ReminderSheet
-          note={note}
+          noteTitle={note.title}
+          body={note.body}
+          initialAt={note.reminderAt}
           onSave={(ts) => {
             onUpdate({ reminderAt: ts });
             if (ts) toast("یادآور ثبت شد");

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  Bell,
   BellRing,
   Download,
   FileAudio,
@@ -11,9 +12,16 @@ import {
   Upload,
   X,
 } from "lucide-react";
-import Mascot from "./Mascot";
 import Sheet from "./Sheet";
 import { fa, formatBytes, formatMB } from "../lib/format";
+import {
+  getNotifyPermission,
+  isIOSBrowserNotInstalled,
+  notifyPermissionLabel,
+  requestNotifyPermission,
+  sendTestNotification,
+  type NotifyPermission,
+} from "../lib/notify";
 import { allPacks, langLabel, progressLabel, type ModelPack } from "../lib/tinyasr";
 import type { AppSettings, AppState, DownloadState } from "../lib/types";
 
@@ -64,15 +72,6 @@ function Toggle({
   );
 }
 
-const MASCOT_STATES = [
-  ["idle", "آماده"],
-  ["working", "در حال شنیدن"],
-  ["thinking", "در حال فکر"],
-  ["waiting", "مکث"],
-  ["blocked", "مشکل"],
-  ["done", "انجام شد"],
-] as const;
-
 export default function SettingsSheet(props: Props) {
   const {
     state,
@@ -95,7 +94,7 @@ export default function SettingsSheet(props: Props) {
   } = props;
 
   const [showAll, setShowAll] = useState(false);
-  const [happy, setHappy] = useState(false);
+  const [perm, setPerm] = useState<NotifyPermission>(() => getNotifyPermission());
   const [storage, setStorage] = useState<{ usage: number; quota: number } | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const modelFileRef = useRef<HTMLInputElement>(null);
@@ -107,6 +106,57 @@ export default function SettingsSheet(props: Props) {
   const activeLang = activePack ? settings.langByPack[activePack.id] || activePack.defaultLang : "";
   const packs = allPacks();
   const visible = showAll ? packs : packs.slice(0, 5);
+
+  useEffect(() => {
+    const refreshPerm = () => setPerm(getNotifyPermission());
+    refreshPerm();
+    document.addEventListener("visibilitychange", refreshPerm);
+    window.addEventListener("focus", refreshPerm);
+    return () => {
+      document.removeEventListener("visibilitychange", refreshPerm);
+      window.removeEventListener("focus", refreshPerm);
+    };
+  }, []);
+
+  const toggleNotifications = async (v: boolean) => {
+    onPatchSettings({ notificationsEnabled: v });
+    if (!v) {
+      toast("اعلان‌ها خاموش شد");
+      return;
+    }
+    const p = getNotifyPermission();
+    if (p === "default") {
+      const np = await requestNotifyPermission();
+      setPerm(np);
+      if (np === "granted") toast("اعلان‌ها روشن شد");
+      else if (np === "denied") toast("مرورگر اجازهٔ اعلان نداد؛ از تنظیمات مرورگر مجازش کن");
+    } else if (p === "granted") {
+      toast("اعلان‌ها روشن شد");
+    } else if (p === "denied") {
+      toast("اعلان در مرورگر مسدود است؛ از تنظیمات مرورگر اجازه بده");
+    } else {
+      toast("این مرورگر اعلان سیستم را پشتیبانی نمی‌کند");
+    }
+  };
+
+  const testNotification = async () => {
+    let p = getNotifyPermission();
+    if (p === "default") {
+      p = await requestNotifyPermission();
+      setPerm(p);
+    }
+    if (p === "unsupported") {
+      toast("این مرورگر اعلان سیستم را پشتیبانی نمی‌کند");
+      return;
+    }
+    if (p === "denied") {
+      toast("اعلان در مرورگر مسدود است؛ از تنظیمات مرورگر اجازه بده");
+      return;
+    }
+    const ok = await sendTestNotification();
+    setPerm(getNotifyPermission());
+    toast(ok ? "اعلان تست ارسال شد" : "ارسال اعلان ممکن نشد");
+  };
 
   useEffect(() => {
     (async () => {
@@ -143,7 +193,7 @@ export default function SettingsSheet(props: Props) {
         </button>
       </div>
 
-      <div className="px-6 pb-8">
+      <div className="px-6" style={{ paddingBottom: "calc(var(--sab) + 2rem)" }}>
         {/* ---------------- زبان‌ها و مدل‌ها ---------------- */}
         <section className="rounded-3xl border border-white/10 bg-[#171717] p-4">
           <div className="flex items-center justify-between">
@@ -353,28 +403,75 @@ export default function SettingsSheet(props: Props) {
           </div>
         </section>
 
-        {/* ---------------- مسکات ---------------- */}
-        <section className="mt-4 rounded-3xl border border-white/10 bg-[#171717] p-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold text-white/50">مسکات</h3>
-            <div className="flex items-center gap-2 text-xs text-white/60">
-              حال
-              <button
-                onClick={() => setHappy(!happy)}
-                aria-pressed={happy}
-                className={`rounded-full px-3 py-1 text-xs ${happy ? "bg-[#f8a01c] text-black" : "bg-black text-white/60"}`}
-              >
-                خوشحال
-              </button>
-            </div>
-          </div>
-          <div className="mt-3 grid grid-cols-3 gap-2">
-            {MASCOT_STATES.map(([st, label]) => (
-              <div key={st} className="flex flex-col items-center rounded-2xl bg-black py-2">
-                <Mascot size={64} state={st} mood={happy ? "happy" : "neutral"} />
-                <span className="text-[11px] text-white/50">{label}</span>
+        {/* ---------------- اعلان‌ها ---------------- */}
+        <section className="mt-4 rounded-3xl border border-white/10 bg-[#171717] p-4" data-section="notifications">
+          <h3 className="flex items-center gap-2 text-xs font-bold text-white/50">
+            <Bell size={14} />
+            اعلان‌ها و پوش نوتیفیکیشن
+          </h3>
+
+          <div className="mt-3 flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <div className="text-sm">اعلان‌ها و پوش نوتیفیکیشن</div>
+              <div className="text-[11px] leading-5 text-white/40">
+                نمایش اعلان سیستم وقتی Jotty باز یا در پس‌زمینه فعال است
               </div>
-            ))}
+            </div>
+            <Toggle
+              checked={settings.notificationsEnabled}
+              onChange={(v) => void toggleNotifications(v)}
+              label="اعلان‌ها و پوش نوتیفیکیشن"
+            />
+          </div>
+
+          <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/10 pt-3">
+            <div className="min-w-0">
+              <div className="text-sm">وضعیت مجوز مرورگر</div>
+              <div className="text-[11px] text-white/40">
+                مجوز واقعی اعلان سیستم در این مرورگر
+              </div>
+            </div>
+            <span
+              data-permission={perm}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${
+                perm === "granted"
+                  ? "bg-[#B5E37A]/15 text-[#B5E37A]"
+                  : perm === "denied"
+                    ? "bg-[#e5484d]/15 text-[#ff8a8f]"
+                    : "bg-white/10 text-white/60"
+              }`}
+            >
+              {notifyPermissionLabel(perm)}
+            </span>
+          </div>
+
+          {isIOSBrowserNotInstalled() && (
+            <p className="mt-3 rounded-2xl bg-[#f8a01c]/10 px-3 py-2.5 text-[11px] leading-5 text-[#ffd79a]">
+              در iPhone، وب‌پوش و اعلان سیستم فقط وقتی Jotty روی صفحهٔ اصلی نصب شده باشد (Add to Home Screen) کار می‌کند؛
+              در حالت مرورگر سافاری این اعلان‌ها نمی‌رسند.
+            </p>
+          )}
+
+          <button
+            type="button"
+            onClick={() => void testNotification()}
+            aria-label="ارسال اعلان تست"
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[#f8a01c] py-2.5 text-sm font-bold text-black active:scale-[0.98]"
+          >
+            <BellRing size={17} />
+            ارسال اعلان تست
+          </button>
+
+          <div className="mt-3 space-y-1.5 border-t border-white/10 pt-3 text-[11px] leading-5 text-white/40">
+            <p>
+              اعلان‌های داخل برنامه و مرورگر وقتی Jotty باز یا در پس‌زمینه فعال است می‌آیند. برای زنگ خوردن قطعی وقتی
+              برنامه کاملاً بسته است، از خروجی تقویم (<span dir="ltr">.ics</span>) پایین هر یادآور استفاده کن تا در تقویم
+              بومی iPhone ثبت شود.
+            </p>
+            <p>
+              زیرساخت <span dir="ltr">push</span> و <span dir="ltr">notificationclick</span> در Service Worker هم برای
+              اتصال به یک سرور پوش در آینده آماده است.
+            </p>
           </div>
         </section>
 
@@ -469,7 +566,7 @@ export default function SettingsSheet(props: Props) {
 
         <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-[11px] text-white/30">
           <Info size={12} />
-          Jotty نسخهٔ ۲٫۰٫۰ — همه‌چیز روی دستگاه خودت می‌ماند
+          Jotty نسخهٔ ۲٫۱٫۰ — همه‌چیز روی دستگاه خودت می‌ماند
         </p>
       </div>
     </Sheet>

@@ -1,12 +1,57 @@
-import type { Category, ColorKey, Note } from "./types";
+import type { Category, ColorKey, Note, Task } from "./types";
 
-export const COLORS: Record<ColorKey, { bg: string; ink: string; paper: string; name: string }> = {
-  orange: { bg: "#f8a01c", ink: "#1f1300", paper: "#FDEBD0", name: "نارنجی" },
-  blue: { bg: "#0A6CFF", ink: "#ffffff", paper: "#DFEBFF", name: "آبی" },
-  yellow: { bg: "#FFD23F", ink: "#1f1700", paper: "#FFF4C7", name: "زرد" },
-  sky: { bg: "#40CBFF", ink: "#00202e", paper: "#DDF4FF", name: "آسمانی" },
-  green: { bg: "#B5E37A", ink: "#15240a", paper: "#EBF7DA", name: "سبز" },
-  cream: { bg: "#F6ECC8", ink: "#211c0a", paper: "#F8F0D2", name: "کرم" },
+export const COLORS: Record<
+  ColorKey,
+  { bg: string; ink: string; paper: string; name: string; cardBorder: string; cardSoft: string }
+> = {
+  orange: {
+    bg: "#f8a01c",
+    ink: "#1f1300",
+    paper: "#FDEBD0",
+    name: "نارنجی",
+    cardBorder: "#f0a64a",
+    cardSoft: "#fff4e2",
+  },
+  blue: {
+    bg: "#0A6CFF",
+    ink: "#ffffff",
+    paper: "#DFEBFF",
+    name: "آبی",
+    cardBorder: "#7aa7ff",
+    cardSoft: "#f0f5ff",
+  },
+  yellow: {
+    bg: "#FFD23F",
+    ink: "#1f1700",
+    paper: "#FFF4C7",
+    name: "زرد",
+    cardBorder: "#f0c94a",
+    cardSoft: "#fffbe8",
+  },
+  sky: {
+    bg: "#40CBFF",
+    ink: "#00202e",
+    paper: "#DDF4FF",
+    name: "آسمانی",
+    cardBorder: "#7fd9f7",
+    cardSoft: "#f0faff",
+  },
+  green: {
+    bg: "#B5E37A",
+    ink: "#15240a",
+    paper: "#EBF7DA",
+    name: "سبز",
+    cardBorder: "#a8d478",
+    cardSoft: "#f4fbe9",
+  },
+  cream: {
+    bg: "#F6ECC8",
+    ink: "#211c0a",
+    paper: "#F8F0D2",
+    name: "کرم",
+    cardBorder: "#ddc98a",
+    cardSoft: "#fdf9ec",
+  },
 };
 
 export const CATEGORIES: Record<Category, string> = {
@@ -59,9 +104,22 @@ export function reminderLabel(ts: number) {
   const diff = Math.round((day(new Date()) - day(d)) / 86400000);
   const time = d.toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" });
   if (diff === 0) return `امروز ${time}`;
-  if (diff === 1) return `فردا ${time}`;
-  if (diff === -1) return `دیروز ${time}`;
+  if (diff === -1) return `فردا ${time}`;
+  if (diff === 1) return `دیروز ${time}`;
   return `${d.toLocaleDateString("fa-IR", { month: "long", day: "numeric" })}، ${time}`;
+}
+
+export function toLocalInput(ts: number) {
+  const d = new Date(ts);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function atTime(base: Date, addDays: number, hour: number, minute = 0) {
+  const d = new Date(base);
+  d.setDate(d.getDate() + addDays);
+  d.setHours(hour, minute, 0, 0);
+  return d.getTime();
 }
 
 export function formatMB(bytes: number) {
@@ -109,6 +167,20 @@ export const newNote = (p: Partial<Note> = {}): Note => {
     highlights: [],
     reminderAt: null,
     audioId: null,
+    ...p,
+  };
+};
+
+export const newTask = (title: string, p: Partial<Task> = {}): Task => {
+  const now = Date.now();
+  return {
+    id: "tsk_" + now.toString(36) + Math.random().toString(36).slice(2, 6),
+    title: title.trim(),
+    done: false,
+    priority: "normal",
+    dueAt: null,
+    createdAt: now,
+    completedAt: null,
     ...p,
   };
 };

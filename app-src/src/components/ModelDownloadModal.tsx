@@ -27,6 +27,7 @@ export default function ModelDownloadModal({ pack, dl, onStart, onClose, onImpor
   return (
     <div
       className="absolute inset-0 z-40 flex items-center justify-center bg-black/85 p-5 backdrop-blur-[2px]"
+      style={{ paddingTop: "calc(var(--sat) + 20px)", paddingBottom: "calc(var(--sab) + 20px)" }}
       role="dialog"
       aria-modal="true"
       aria-label="دانلود بستهٔ صوتی اولیه"

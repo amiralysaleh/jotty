@@ -22,6 +22,18 @@ export interface Note {
   audioId: string | null;
 }
 
+/** تسک مستقل بخش «کارها» (آیتم‌های چک‌لیست یادداشت‌ها جدا از این‌ها از خود یادداشت خوانده می‌شوند) */
+export interface Task {
+  id: string;
+  title: string;
+  done: boolean;
+  priority: "normal" | "important";
+  /** timestamp (ms) of an optional due date/time */
+  dueAt: number | null;
+  createdAt: number;
+  completedAt: number | null;
+}
+
 export interface CustomModelEntry {
   id: string;
   file: string;
@@ -44,13 +56,16 @@ export interface AppSettings {
   commands: boolean;
   /** save the recorded WAV next to the note (default OFF) */
   saveAudio: boolean;
+  /** notifications & web push switch (default OFF until the user turns it on) */
+  notificationsEnabled: boolean;
   customModels: CustomModelEntry[];
 }
 
 export interface AppState {
-  version: 2;
+  version: 3;
   settings: AppSettings;
   notes: Note[];
+  tasks: Task[];
   meta: { createdAt: string; updatedAt?: string };
 }
 

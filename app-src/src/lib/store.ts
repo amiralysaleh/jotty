@@ -4,7 +4,7 @@
 // و در اولین اجرا یک‌بار به ساختار تازه منتقل می‌شوند.
 
 import { COLOR_CYCLE, autoTitle, guessCategory, newNote } from "./format";
-import type { AppSettings, AppState, Category, ColorKey, CustomModelEntry, Note } from "./types";
+import type { AppSettings, AppState, Category, ColorKey, CustomModelEntry, Note, Task } from "./types";
 
 const DB_NAME = "jotty";
 const DB_VERSION = 1;
@@ -24,15 +24,17 @@ export function defaultSettings(): AppSettings {
     langByPack: {},
     commands: true,
     saveAudio: false,
+    notificationsEnabled: false,
     customModels: [],
   };
 }
 
 export function defaultState(): AppState {
   return {
-    version: 2,
+    version: 3,
     settings: defaultSettings(),
     notes: [],
+    tasks: [],
     meta: { createdAt: new Date().toISOString() },
   };
 }
@@ -130,6 +132,21 @@ function normalizeNote(raw: Record<string, unknown>, i: number): Note {
   return base;
 }
 
+function normalizeTask(raw: Record<string, unknown>, i: number): Task | null {
+  const title = typeof raw.title === "string" ? raw.title.trim() : typeof raw.text === "string" ? raw.text.trim() : "";
+  if (!title) return null;
+  const createdAt = toMs(raw.createdAt, Date.now() - i * 1000);
+  return {
+    id: typeof raw.id === "string" && raw.id ? raw.id : "tsk_" + createdAt.toString(36) + i,
+    title,
+    done: raw.done === true,
+    priority: raw.priority === "important" ? "important" : "normal",
+    dueAt: typeof raw.dueAt === "number" && Number.isFinite(raw.dueAt) ? raw.dueAt : null,
+    createdAt,
+    completedAt: raw.done === true ? toMs(raw.completedAt, createdAt) : null,
+  };
+}
+
 function normalizeCustomModels(raw: unknown): CustomModelEntry[] {
   if (!Array.isArray(raw)) return [];
   const out: CustomModelEntry[] = [];
@@ -166,6 +183,7 @@ export function normalizeState(raw: unknown): AppState {
     langByPack: rs.langByPack && typeof rs.langByPack === "object" ? { ...(rs.langByPack as Record<string, string>) } : {},
     commands: rs.commands === undefined ? true : rs.commands === true,
     saveAudio: explicitV2 ? rs.saveAudio === true : false,
+    notificationsEnabled: rs.notificationsEnabled === true,
     customModels: normalizeCustomModels(rs.customModels),
   };
 
@@ -173,10 +191,18 @@ export function normalizeState(raw: unknown): AppState {
     ? (r.notes as Record<string, unknown>[]).filter((n) => n && typeof n === "object").map((n, i) => normalizeNote(n, i))
     : [];
 
+  const tasks: Task[] = Array.isArray(r.tasks)
+    ? (r.tasks as Record<string, unknown>[])
+        .filter((t) => t && typeof t === "object")
+        .map((t, i) => normalizeTask(t, i))
+        .filter((t): t is Task => t !== null)
+    : [];
+
   return {
-    version: 2,
+    version: 3,
     settings,
     notes,
+    tasks,
     meta: {
       createdAt:
         r.meta && typeof r.meta === "object" && typeof (r.meta as Record<string, unknown>).createdAt === "string"
@@ -253,6 +279,7 @@ function migrateOld(raw: unknown): AppState | null {
       : new Date().toISOString();
 
   state.notes = oldNotes.map((n, i) => normalizeNote(n, i));
+  state.tasks = [];
 
   for (const t of oldTasks) {
     const title = typeof t.title === "string" ? t.title : "";
@@ -469,8 +496,8 @@ export async function clearAllAudio() {
 export function buildBackup(state: AppState) {
   return {
     app: "jotty",
-    appVersion: "2.0.0",
-    version: 2,
+    appVersion: "2.1.0",
+    version: 3,
     exportedAt: new Date().toISOString(),
     data: JSON.parse(JSON.stringify(state)) as AppState,
   };
@@ -489,6 +516,7 @@ export function parseBackup(text: string): AppState {
   if (!Array.isArray(data.notes) && !Array.isArray(data.tasks) && !Array.isArray(data.reminders)) {
     throw new Error("در این فایل پشتیبان یادداشتی پیدا نشد.");
   }
+  // پشتیبان نسخهٔ قبل فقط یادداشت داشت و ممکن است آرایهٔ tasks نداشته باشد
   // پشتیبان نسخهٔ قدیمی هم پذیرفته می‌شود
   const isOld = r.app !== "jotty";
   const state = isOld ? migrateOld(data) : normalizeState(data);

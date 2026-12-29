@@ -238,10 +238,12 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
 
   return (
     <div
-      className="rise absolute inset-0 z-20 flex flex-col bg-black px-5"
+      className="rise absolute inset-0 z-20 flex flex-col bg-black"
       style={{
-        paddingTop: "max(1.5rem, env(safe-area-inset-top))",
-        paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
+        paddingTop: "calc(var(--sat) + 16px)",
+        paddingBottom: "calc(var(--sab) + 16px)",
+        paddingLeft: "calc(1.25rem + var(--sal))",
+        paddingRight: "calc(1.25rem + var(--sar))",
       }}
     >
       <div className="flex items-center justify-between gap-2">

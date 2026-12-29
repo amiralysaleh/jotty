@@ -1,15 +1,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BellRing, X } from "lucide-react";
 import Mascot from "./components/Mascot";
 import Home from "./screens/Home";
 import Editor from "./screens/Editor";
 import Recorder from "./screens/Recorder";
+import Todo from "./screens/Todo";
+import Reminders from "./screens/Reminders";
 import SettingsSheet from "./components/SettingsSheet";
 import InstallGuide from "./components/InstallGuide";
 import ModelDownloadModal from "./components/ModelDownloadModal";
-import { COLOR_CYCLE, autoTitle, fa, guessCategory, join, newNote } from "./lib/format";
+import TabBar, { type Tab } from "./components/TabBar";
+import { COLOR_CYCLE, autoTitle, fa, guessCategory, join, lines, newNote, newTask, reminderLabel } from "./lib/format";
 import { decodeAudioFile, encodeWav } from "./lib/recorder";
 import { applyCommands } from "./lib/punctuation";
 import { wordsToText } from "./lib/dictation";
+import { addNotifiedKey, getNotifiedKeys, showSystemNotification } from "./lib/notify";
 import {
   deleteModel,
   downloadModel as downloadPackModel,
@@ -35,18 +40,27 @@ import {
   scheduleSave,
 } from "./lib/store";
 import { dismissInstallForever, installDismissedForever, isStandalone } from "./lib/install";
-import type { AppSettings, AppState, DownloadState, Note } from "./lib/types";
+import type { AppSettings, AppState, DownloadState, Note, Task } from "./lib/types";
 
 interface RecorderState {
   noteId?: string;
   appendingTo?: string;
+  asTask?: boolean;
 }
 
 interface ModalState {
   packId: string;
   thenRecord: boolean;
   noteId?: string;
+  thenTask?: boolean;
   token: number;
+}
+
+interface DueBanner {
+  noteId: string;
+  title: string;
+  body: string;
+  reminderAt: number;
 }
 
 export default function App() {
@@ -61,6 +75,7 @@ export default function App() {
   const activeDownloads = useRef<Set<string>>(new Set());
   const [audioCount, setAudioCount] = useState(0);
 
+  const [tab, setTab] = useState<Tab>("notes");
   const [openId, setOpenId] = useState<string | null>(null);
   const [fresh, setFresh] = useState(false);
   const [recorder, setRecorder] = useState<RecorderState | null>(null);
@@ -77,6 +92,9 @@ export default function App() {
 
   const [msg, setMsg] = useState<{ text: string; undo?: () => void; celebrate?: boolean } | null>(null);
   const msgTimer = useRef(0);
+
+  const [banner, setBanner] = useState<DueBanner | null>(null);
+  const bannerQueueRef = useRef<DueBanner[]>([]);
 
   const toast = useCallback((text: string, undo?: () => void, celebrate?: boolean) => {
     setMsg({ text, undo, celebrate });
@@ -166,6 +184,156 @@ export default function App() {
   const activeLang = activePack
     ? state?.settings.langByPack[activePack.id] || activePack.defaultLang || activePack.langs[0] || ""
     : "";
+
+  /* ---------------- تسک‌ها ---------------- */
+
+  const addTask = useCallback((title: string) => {
+    const t = title.trim();
+    if (!t) return;
+    const task = newTask(t);
+    setState((prev) => (prev ? { ...prev, tasks: [task, ...prev.tasks] } : prev));
+  }, []);
+
+  const updateTask = useCallback((id: string, p: Partial<Task>) => {
+    setState((prev) =>
+      prev
+        ? {
+            ...prev,
+            tasks: prev.tasks.map((t) => {
+              if (t.id !== id) return t;
+              const next = { ...t, ...p };
+              if (p.done === true) next.completedAt = t.completedAt ?? Date.now();
+              if (p.done === false) next.completedAt = null;
+              return next;
+            }),
+          }
+        : prev,
+    );
+  }, []);
+
+  const deleteTask = useCallback(
+    (id: string) => {
+      const gone = stateRef.current?.tasks.find((t) => t.id === id);
+      if (!gone) return;
+      setState((prev) => (prev ? { ...prev, tasks: prev.tasks.filter((t) => t.id !== id) } : prev));
+      toast("کار حذف شد", () => {
+        setState((prev) => (prev ? { ...prev, tasks: [gone, ...prev.tasks] } : prev));
+      });
+    },
+    [toast],
+  );
+
+  const deleteNote = useCallback(
+    (id: string) => {
+      const gone = stateRef.current?.notes.find((n) => n.id === id);
+      if (!gone) return;
+      if (gone.audioId) void deleteAudio(gone.audioId), void refreshAudioCount();
+      setState((prev) => (prev ? { ...prev, notes: prev.notes.filter((n) => n.id !== id) } : prev));
+      setOpenId((cur) => (cur === id ? null : cur));
+      toast("یادداشت حذف شد", () => {
+        setState((prev) => (prev ? { ...prev, notes: [{ ...gone, audioId: null }, ...prev.notes] } : prev));
+      });
+    },
+    [refreshAudioCount, toast],
+  );
+
+  /* ---------------- یادآورها و اعلان‌ها ---------------- */
+
+  const addReminder = useCallback(
+    (title: string, at: number) => {
+      const st = stateRef.current;
+      if (!st) return;
+      const text = title.trim();
+      if (!text) return;
+      const n = newNote({
+        title: autoTitle(text),
+        body: text,
+        category: guessCategory(text),
+        color: COLOR_CYCLE[st.notes.length % COLOR_CYCLE.length],
+        reminderAt: at,
+      });
+      setState((prev) => (prev ? { ...prev, notes: [n, ...prev.notes] } : prev));
+      toast("یادآور ثبت شد");
+    },
+    [toast],
+  );
+
+  const showNextBanner = useCallback(() => {
+    setBanner(bannerQueueRef.current.shift() ?? null);
+  }, []);
+
+  const checkReminders = useCallback(() => {
+    const st = stateRef.current;
+    if (!st) return;
+    const now = Date.now();
+    const notified = getNotifiedKeys();
+    const due = st.notes
+      .filter((n) => n.reminderAt != null && n.reminderAt <= now && !notified.has(`${n.id}:${n.reminderAt}`))
+      .sort((a, b) => (a.reminderAt as number) - (b.reminderAt as number));
+    if (!due.length) return;
+    for (const n of due) {
+      addNotifiedKey(`${n.id}:${n.reminderAt}`);
+      const item: DueBanner = {
+        noteId: n.id,
+        title: n.title.trim() || autoTitle(n.body) || "یادآور",
+        body: lines(n.body).join(" ") || "یادآور Jotty",
+        reminderAt: n.reminderAt as number,
+      };
+      bannerQueueRef.current.push(item);
+      if (st.settings.notificationsEnabled) {
+        void showSystemNotification(item.title, item.body, {
+          tag: `jotty-reminder-${n.id}`,
+          noteId: n.id,
+        });
+      }
+    }
+    setBanner((cur) => cur ?? bannerQueueRef.current.shift() ?? null);
+  }, []);
+
+  useEffect(() => {
+    if (!bootDone) return;
+    checkReminders();
+    const tick = window.setInterval(() => {
+      if (document.visibilityState === "visible") checkReminders();
+    }, 4000);
+    const onVis = () => {
+      if (document.visibilityState === "visible") checkReminders();
+    };
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("focus", onVis);
+    return () => {
+      window.clearInterval(tick);
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("focus", onVis);
+    };
+  }, [bootDone, checkReminders]);
+
+  const bannerSnooze = useCallback(
+    (mins: number) => {
+      if (!banner) return;
+      const noteId = banner.noteId;
+      updateNote(noteId, { reminderAt: Date.now() + mins * 60000 });
+      showNextBanner();
+      toast(mins === 15 ? "۱۵ دقیقه دیگر یادت می‌اندازم" : "۱ ساعت دیگر یادت می‌اندازم");
+    },
+    [banner, showNextBanner, toast, updateNote],
+  );
+
+  const bannerDone = useCallback(() => {
+    if (!banner) return;
+    updateNote(banner.noteId, { reminderAt: null });
+    showNextBanner();
+    toast("یادآور انجام شد");
+  }, [banner, showNextBanner, toast, updateNote]);
+
+  const bannerOpen = useCallback(() => {
+    if (!banner) return;
+    const id = banner.noteId;
+    setTab("notes");
+    setFresh(false);
+    setOpenId(id);
+    showNextBanner();
+  }, [banner, showNextBanner]);
 
   /* ---------------- دانلود مدل‌ها ---------------- */
 
@@ -275,7 +443,7 @@ export default function App() {
   /* ---------------- ضبط ---------------- */
 
   const beginRecord = useCallback(
-    async (noteId?: string) => {
+    async (noteId?: string, asTask = false) => {
       const st = stateRef.current;
       if (!st) return;
       const packId = st.settings.activeModel;
@@ -286,7 +454,11 @@ export default function App() {
       }
       const info = await getModelInfo(packId);
       if (!info.cached) {
-        setDlModal({ packId, thenRecord: true, noteId, token: ++dlTokenRef.current });
+        setDlModal({ packId, thenRecord: true, noteId, thenTask: asTask, token: ++dlTokenRef.current });
+        return;
+      }
+      if (asTask) {
+        setRecorder({ asTask: true });
         return;
       }
       const note = noteId ? st.notes.find((n) => n.id === noteId) : undefined;
@@ -300,15 +472,43 @@ export default function App() {
     setDlModal(null);
   }, []);
 
-  // میان‌بر «یادداشت صوتی جدید» از منوی اپ نصب‌شده (‎?new=voice)
+  // میان‌بر «یادداشت صوتی جدید» از منوی اپ نصب‌شده (‎?new=voice) و بازکردن یادداشت از اعلان (‎?open=id)
   useEffect(() => {
     if (!bootDone) return;
     const params = new URLSearchParams(window.location.search);
+    const openParam = params.get("open");
+    if (openParam) {
+      const note = stateRef.current?.notes.find((n) => n.id === openParam);
+      if (note) {
+        setTab("notes");
+        setFresh(false);
+        setOpenId(note.id);
+      }
+      window.history.replaceState(null, "", window.location.pathname);
+    }
     if (params.get("new") === "voice") {
       window.history.replaceState(null, "", window.location.pathname);
       void beginRecord();
     }
   }, [bootDone, beginRecord]);
+
+  // پیام از Service Worker هنگام کلیک روی اعلان سیستم
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const onMsg = (e: MessageEvent) => {
+      const d = e.data as { type?: string; noteId?: string } | null;
+      if (d && d.type === "open-note" && typeof d.noteId === "string") {
+        const note = stateRef.current?.notes.find((n) => n.id === d.noteId);
+        if (note) {
+          setTab("notes");
+          setFresh(false);
+          setOpenId(note.id);
+        }
+      }
+    };
+    navigator.serviceWorker.addEventListener("message", onMsg);
+    return () => navigator.serviceWorker.removeEventListener("message", onMsg);
+  }, []);
 
   const onModalStart = useCallback(async () => {
     const m = dlModalRef.current;
@@ -318,6 +518,10 @@ export default function App() {
     if (dlModalRef.current?.token !== m.token) return;
     setDlModal(null);
     if (m.thenRecord) {
+      if (m.thenTask) {
+        setRecorder({ asTask: true });
+        return;
+      }
       const note = m.noteId ? stateRef.current?.notes.find((n) => n.id === m.noteId) : undefined;
       setRecorder(m.noteId ? { noteId: m.noteId, appendingTo: note?.title || "یادداشت تازه" } : {});
     }
@@ -333,6 +537,10 @@ export default function App() {
       if (dlModalRef.current?.token !== m.token) return;
       setDlModal(null);
       if (m.thenRecord) {
+        if (m.thenTask) {
+          setRecorder({ asTask: true });
+          return;
+        }
         const note = m.noteId ? stateRef.current?.notes.find((n) => n.id === m.noteId) : undefined;
         setRecorder(m.noteId ? { noteId: m.noteId, appendingTo: note?.title || "یادداشت تازه" } : {});
       }
@@ -345,6 +553,19 @@ export default function App() {
       const st = stateRef.current;
       const rec = recorderRef.current;
       if (!st || !rec) return;
+
+      if (rec.asTask) {
+        const title = text.replace(/\s+/g, " ").trim();
+        if (title) {
+          const task = newTask(title);
+          setState((prev) => (prev ? { ...prev, tasks: [task, ...prev.tasks] } : prev));
+          toast("کار اضافه شد", undefined, true);
+          setTab("todo");
+        }
+        setRecorder(null);
+        return;
+      }
+
       let audioId: string | null = null;
       if (st.settings.saveAudio && pcm.length) {
         audioId = "aud_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -516,6 +737,18 @@ export default function App() {
 
   /* ---------------- نمایش ---------------- */
 
+  const pendingTaskCount = state
+    ? state.tasks.filter((t) => !t.done).length +
+      state.notes
+        .filter((n) => n.isList && !n.archived)
+        .reduce((acc, n) => acc + lines(n.body).filter((l) => !n.done.includes(l)).length, 0)
+    : 0;
+
+  const nowTs = Date.now();
+  const overdueReminderCount = state
+    ? state.notes.filter((n) => !n.archived && n.reminderAt != null && n.reminderAt <= nowTs).length
+    : 0;
+
   if (!state) {
     return (
       <div className="flex h-dvh items-center justify-center bg-black text-white">
@@ -531,18 +764,65 @@ export default function App() {
 
   return (
     <div className="flex h-dvh items-center justify-center overflow-hidden sm:bg-[#eeeeee] sm:p-4">
-      <main className="relative h-full w-full overflow-hidden bg-black text-white sm:h-[min(880px,100%)] sm:w-[400px] sm:rounded-[52px] sm:border-[10px] sm:border-[#111] sm:shadow-2xl">
-        <Home
-          notes={state.notes}
-          onUpdate={updateNote}
-          onRecord={() => void beginRecord()}
-          onType={typeNote}
-          onSettings={() => setSettingsOpen(true)}
-          onOpen={(id) => {
-            setFresh(false);
-            setOpenId(id);
-          }}
-        />
+      <main className="relative flex h-full w-full flex-col overflow-hidden bg-black text-white sm:h-[min(880px,100%)] sm:w-[400px] sm:rounded-[52px] sm:border-[10px] sm:border-[#111] sm:shadow-2xl">
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div className="relative min-h-0 flex-1">
+            {tab === "notes" && (
+              <Home
+                notes={state.notes}
+                onUpdate={updateNote}
+                onDelete={deleteNote}
+                onRecord={() => void beginRecord()}
+                onType={typeNote}
+                onSettings={() => setSettingsOpen(true)}
+                onOpen={(id) => {
+                  setFresh(false);
+                  setOpenId(id);
+                }}
+                toast={(t) => toast(t)}
+              />
+            )}
+
+            {tab === "todo" && (
+              <Todo
+                tasks={state.tasks}
+                notes={state.notes}
+                onAddTask={addTask}
+                onUpdateTask={updateTask}
+                onDeleteTask={deleteTask}
+                onUpdateNote={updateNote}
+                onOpenNote={(id) => {
+                  setFresh(false);
+                  setOpenId(id);
+                }}
+                onQuickRecord={() => void beginRecord(undefined, true)}
+                onSettings={() => setSettingsOpen(true)}
+                toast={(t) => toast(t)}
+              />
+            )}
+
+            {tab === "reminders" && (
+              <Reminders
+                notes={state.notes}
+                onAddReminder={addReminder}
+                onUpdateNote={updateNote}
+                onOpenNote={(id) => {
+                  setFresh(false);
+                  setOpenId(id);
+                }}
+                onSettings={() => setSettingsOpen(true)}
+                toast={(t) => toast(t)}
+              />
+            )}
+          </div>
+
+          <TabBar
+            tab={tab}
+            onChange={setTab}
+            taskBadge={pendingTaskCount}
+            reminderBadge={overdueReminderCount}
+          />
+        </div>
 
         {openNote && (
           <Editor
@@ -622,10 +902,55 @@ export default function App() {
           />
         )}
 
+        {banner && (
+          <div
+            role="alert"
+            aria-label="یادآور"
+            className="pop absolute inset-x-4 z-50 rounded-2xl border border-[#f8a01c]/45 bg-[#1b1b1b] p-3 shadow-2xl"
+            style={{ top: "calc(var(--sat) + 12px)" }}
+          >
+            <div className="flex items-start gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#f8a01c] text-black">
+                <BellRing size={20} />
+              </span>
+              <button type="button" onClick={bannerOpen} className="min-w-0 flex-1 text-right">
+                <span className="block truncate text-sm font-bold">{banner.title}</span>
+                <span className="line-clamp-2 block text-xs text-white/60">{banner.body}</span>
+                <span className="mt-0.5 block text-[11px] text-[#f8a01c]">{reminderLabel(banner.reminderAt)}</span>
+              </button>
+              <button
+                type="button"
+                onClick={showNextBanner}
+                aria-label="بستن اعلان"
+                className="grid size-8 shrink-0 place-items-center rounded-full bg-white/10 text-white/60"
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <div className="mt-2.5 flex gap-2">
+              <button
+                type="button"
+                onClick={() => bannerSnooze(15)}
+                className="flex-1 rounded-full bg-white/10 py-2 text-xs font-bold text-white/85 active:scale-95"
+              >
+                ۱۵ دقیقه بعد
+              </button>
+              <button
+                type="button"
+                onClick={bannerDone}
+                className="flex-1 rounded-full bg-[#f8a01c] py-2 text-xs font-bold text-black active:scale-95"
+              >
+                انجام شد
+              </button>
+            </div>
+          </div>
+        )}
+
         {msg && (
           <div
             role="status"
-            className="pop absolute inset-x-5 top-4 z-50 flex min-h-14 items-center gap-3 rounded-2xl border border-white/10 bg-[#222] px-4 py-2 text-sm text-white shadow-xl"
+            className="pop absolute inset-x-5 z-[60] flex min-h-14 items-center gap-3 rounded-2xl border border-white/10 bg-[#222] px-4 py-2 text-sm text-white shadow-xl"
+            style={{ top: banner ? "calc(var(--sat) + 128px)" : "calc(var(--sat) + 12px)" }}
           >
             {msg.celebrate && <Mascot size={52} state="done" mood="happy" />}
             <span className="flex-1">{msg.text}</span>
