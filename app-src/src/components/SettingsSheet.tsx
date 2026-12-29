@@ -23,6 +23,7 @@ import {
   type NotifyPermission,
 } from "../lib/notify";
 import { allPacks, langLabel, progressLabel, type ModelPack } from "../lib/tinyasr";
+import { APP_VERSION_FA } from "../lib/version";
 import type { AppSettings, AppState, DownloadState } from "../lib/types";
 
 interface Props {
@@ -566,7 +567,7 @@ export default function SettingsSheet(props: Props) {
 
         <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-[11px] text-white/30">
           <Info size={12} />
-          Jotty نسخهٔ ۲٫۱٫۰ — همه‌چیز روی دستگاه خودت می‌ماند
+          Jotty نسخهٔ {APP_VERSION_FA} — همه‌چیز روی دستگاه خودت می‌ماند
         </p>
       </div>
     </Sheet>

@@ -813,6 +813,9 @@ export default function App() {
   const overdueReminderCount = state
     ? state.notes.filter((n) => !n.archived && n.reminderAt != null && n.reminderAt <= nowTs).length
     : 0;
+  const activeReminderCount = state
+    ? state.notes.filter((n) => !n.archived && n.reminderAt != null).length
+    : 0;
 
   if (!state) {
     return (
@@ -835,6 +838,9 @@ export default function App() {
             {tab === "notes" && (
               <Home
                 notes={state.notes}
+                todoCount={pendingTaskCount}
+                reminderCount={activeReminderCount}
+                onGoTab={setTab}
                 onUpdate={updateNote}
                 onDelete={deleteNote}
                 onRecord={() => void beginRecord()}

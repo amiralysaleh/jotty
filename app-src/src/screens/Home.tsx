@@ -2,11 +2,15 @@ import { useEffect, useState } from "react";
 import {
   Archive,
   ArchiveRestore,
+  ArrowUpLeft,
   Bell,
+  Calendar,
   Check,
   Copy,
   Download,
+  FileText,
   Heart,
+  Lightbulb,
   ListChecks,
   Mic,
   MoreHorizontal,
@@ -20,14 +24,12 @@ import {
   X,
 } from "lucide-react";
 import Mascot from "../components/Mascot";
-import CategoryIcon from "../components/CategoryIcon";
 import Sheet from "../components/Sheet";
 import ReminderSheet from "../components/ReminderSheet";
 import {
   CATEGORIES,
   COLORS,
   autoTitle,
-  dayGroup,
   fa,
   flip,
   lines,
@@ -41,6 +43,9 @@ type Filter = "all" | "favorite" | "archived" | Category;
 
 interface Props {
   notes: Note[];
+  todoCount: number;
+  reminderCount: number;
+  onGoTab: (tab: "todo" | "reminders") => void;
   onOpen: (id: string) => void;
   onRecord: () => void;
   onType: () => void;
@@ -55,7 +60,7 @@ function toggleList(n: Note) {
   return { isList: !n.isList, body };
 }
 
-/* ---------------- تم رنگی کارت‌ها (الهام‌گرفته از Pinotes، با رنگ اختصاصی هر یادداشت) ---------------- */
+/* ---------------- تم رنگی کارت‌ها (رنگ اختصاصی هر یادداشت روی پس‌زمینهٔ مشکی) ---------------- */
 
 interface CardTheme {
   bg: string;
@@ -141,6 +146,102 @@ const CARD_THEME: Record<ColorKey, CardTheme> = {
 const CARD_SHADOW =
   "0 18px 34px -24px rgba(0,0,0,0.95), inset 0 1px 0 rgba(255,255,255,0.20)";
 
+/* ---------------- نوع کارت: آیکون دایرهٔ بریدگی و چیپ هدر ---------------- */
+
+type CardKind = "reminder" | "list" | "idea" | "meeting" | "pinned" | "note";
+
+function noteKind(n: Note): CardKind {
+  if (n.reminderAt != null) return "reminder";
+  if (n.isList) return "list";
+  if (n.category === "idea") return "idea";
+  if (n.category === "meeting") return "meeting";
+  if (n.pinned) return "pinned";
+  return "note";
+}
+
+const KIND_META: Record<CardKind, { label: string; icon: typeof FileText }> = {
+  reminder: { label: "یادآور", icon: Bell },
+  list: { label: "چک‌لیست", icon: ListChecks },
+  idea: { label: "ایده", icon: Lightbulb },
+  meeting: { label: "جلسه", icon: Calendar },
+  pinned: { label: "سنجاق", icon: Pin },
+  note: { label: "یادداشت", icon: FileText },
+};
+
+/* خطوط دایره‌ای هم‌مرکز مینیمال — حلقه‌های ظریف گوشهٔ کارت مثل رفرنس */
+function RingLines({ className }: { className?: string }) {
+  const radii = [18, 32, 46, 60, 74, 88, 102, 116, 130];
+  return (
+    <svg
+      viewBox="0 0 280 280"
+      className={className}
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.2"
+    >
+      {radii.map((r) => (
+        <circle key={r} cx="140" cy="140" r={r} />
+      ))}
+    </svg>
+  );
+}
+
+/* دایرهٔ شناور وسط مرز هر دو کارت: حلقهٔ بریدگی مشکی + دایرهٔ تیره با آیکون نوع کارت بعدی */
+function NotchBadge({ note, onClick }: { note: Note; onClick: () => void }) {
+  const kind = noteKind(note);
+  const Icon = KIND_META[kind].icon;
+  return (
+    <button
+      type="button"
+      data-notch
+      data-kind={kind}
+      aria-label={`باز کردن ${note.title || "یادداشت"}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onClick();
+      }}
+      className="group absolute left-1/2 top-full z-10 mt-[5px] grid size-[54px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black transition active:scale-90"
+    >
+      <span className="grid size-[42px] place-items-center rounded-full bg-[#1c1c1c] text-white ring-[6px] ring-black transition group-active:scale-95">
+        <Icon size={18} strokeWidth={2.2} />
+      </span>
+    </button>
+  );
+}
+
+function SummaryCard({
+  kind,
+  label,
+  caption,
+  count,
+  onClick,
+}: {
+  kind: "todo" | "reminders";
+  label: string;
+  caption: string;
+  count: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      data-summary={kind}
+      onClick={onClick}
+      className="flex flex-col justify-between rounded-[28px] bg-[#171717] p-4 text-right ring-1 ring-white/[0.06] transition active:scale-[0.98]"
+    >
+      <span className="flex items-start justify-between gap-2">
+        <span className="text-[14px] font-bold leading-6 text-white/80">{label}</span>
+        <ArrowUpLeft size={18} className="mt-1 shrink-0 text-white/50" />
+      </span>
+      <span className="mt-5 flex items-baseline gap-1.5">
+        <span className="text-[32px] font-extrabold leading-none">{fa(count)}</span>
+        <span className="text-[11px] font-medium text-white/40">{caption}</span>
+      </span>
+    </button>
+  );
+}
+
 /* قرص چک‌لیست — دایره سمت راست (RTL)، متن کنارش؛ تیک‌خورده: دایرهٔ رنگی با تیک سفید و متن خط‌خورده */
 function CheckPill({
   item,
@@ -188,7 +289,7 @@ function CheckPill({
         {done && <Check size={13} strokeWidth={3.6} color={theme.accentInk} />}
       </span>
       <span
-        className={`min-w-0 truncate text-[12.5px] font-semibold leading-5 ${
+        className={`min-w-0 truncate text-[13px] font-semibold leading-5 ${
           done ? "line-through opacity-45" : ""
         }`}
       >
@@ -211,10 +312,13 @@ function NoteCard({
 }) {
   const t = CARD_THEME[note.color];
   const pinned = note.pinned;
+  const kind = noteKind(note);
+  const Kind = KIND_META[kind];
+  const KindIcon = Kind.icon;
   const items = note.isList ? lines(note.body) : [];
   const doneCount = items.filter((l) => note.done.includes(l)).length;
   const excerpt = note.isList ? "" : lines(note.body).join("، ");
-  const visible = pinned ? items : items.slice(0, 3);
+  const visible = items.slice(0, 3);
   const rest = items.length - visible.length;
 
   const toggle = (item: string) => onUpdate({ done: flip(note.done, item) });
@@ -224,13 +328,17 @@ function NoteCard({
       data-card-id={note.id}
       data-color={note.color}
       data-pinned={pinned ? "true" : "false"}
-      data-layout={pinned ? "wide" : "grid"}
+      data-layout="stack"
+      data-kind={kind}
       onClick={onOpen}
-      className="relative cursor-pointer overflow-hidden rounded-[28px] text-right transition active:scale-[0.99]"
+      className="relative cursor-pointer overflow-hidden rounded-[32px] text-right transition active:scale-[0.99]"
       style={{ background: t.bg, color: t.ink, boxShadow: CARD_SHADOW }}
     >
-      <div className={pinned ? "p-4" : "p-3"}>
-        {/* هدر: عنوان راست‌چین + منوی سه‌نقطه چپ */}
+      {/* حلقه‌های ظریف تزئینی گوشهٔ چپ پایین */}
+      <RingLines className="pointer-events-none absolute -bottom-16 -left-16 size-64 opacity-[0.13]" />
+
+      <div className="relative p-4">
+        {/* هدر: عنوان راست‌چین + چیپ نوع کارت + منوی سه‌نقطه چپ */}
         <div className="flex items-start gap-1.5">
           <button
             type="button"
@@ -241,14 +349,18 @@ function NoteCard({
             className="min-w-0 flex-1 text-right"
             aria-label={`باز کردن ${note.title || "یادداشت"}`}
           >
-            <span
-              className={`block font-extrabold ${
-                pinned ? "line-clamp-2 text-[19px] leading-7" : "line-clamp-2 text-[14px] leading-[1.6]"
-              }`}
-            >
+            <span className="line-clamp-2 text-[19px] font-extrabold leading-7">
               {note.title || "بدون عنوان"}
             </span>
           </button>
+          <span
+            data-kind-chip
+            className="mt-1 inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold leading-none"
+            style={{ background: t.soft, color: t.ink }}
+          >
+            <KindIcon size={11} />
+            {Kind.label}
+          </span>
           <button
             type="button"
             onClick={(e) => {
@@ -260,70 +372,14 @@ function NoteCard({
             className="-me-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-full transition active:scale-90"
             style={{ background: t.soft, color: t.ink }}
           >
-            <MoreHorizontal size={pinned ? 20 : 17} />
+            <MoreHorizontal size={20} />
           </button>
         </div>
 
-        {/* چیپ‌های کوچک واقعی (دسته‌بندی / یادآور / مهم) — بدون آواتار فیک */}
-        <div className="mt-1.5 flex flex-wrap items-center gap-1">
-          <span
-            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-            style={{ background: t.soft, color: t.ink }}
-          >
-            <CategoryIcon category={note.category} size={10} />
-            {CATEGORIES[note.category]}
-          </span>
-          {note.favorite && (
-            <span
-              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-              style={{ background: t.soft, color: t.ink }}
-            >
-              <Heart size={10} fill="currentColor" />
-              مهم
-            </span>
-          )}
-          {note.reminderAt && (
-            <span
-              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-              style={{ background: t.soft, color: t.ink }}
-            >
-              <Bell size={10} />
-              {reminderLabel(note.reminderAt)}
-            </span>
-          )}
-          {note.isList && pinned && items.length > 0 && (
-            <span
-              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-              style={{ background: t.soft, color: t.ink }}
-            >
-              <ListChecks size={10} />
-              {fa(doneCount)} از {fa(items.length)}
-            </span>
-          )}
-        </div>
-
-        {/* بخش میانی */}
+        {/* بدنه */}
         {note.isList ? (
-          items.length > 0 &&
-          (pinned ? (
-            <div
-              data-pill-rail
-              className="no-scrollbar scroll-x -mx-4 mt-3 flex gap-2 px-4 pb-0.5"
-              onClick={(e) => e.stopPropagation()}
-            >
-              {visible.map((item, i) => (
-                <CheckPill
-                  key={i}
-                  item={item}
-                  done={note.done.includes(item)}
-                  theme={t}
-                  onToggle={() => toggle(item)}
-                  className="max-w-[230px]"
-                />
-              ))}
-            </div>
-          ) : (
-            <ul className="mt-2.5 flex flex-col gap-2">
+          items.length > 0 && (
+            <ul className="mt-3 flex flex-col gap-2">
               {visible.map((item, i) => (
                 <li key={i}>
                   <CheckPill
@@ -335,57 +391,79 @@ function NoteCard({
                   />
                 </li>
               ))}
-              {rest > 0 && (
-                <li className="px-1 text-[10.5px] font-medium" style={{ color: t.sub }}>
-                  و {fa(rest)} مورد دیگر…
+              {(rest > 0 || doneCount > 0) && (
+                <li className="px-1 text-[11px] font-medium" style={{ color: t.sub }}>
+                  {rest > 0 ? `و ${fa(rest)} مورد دیگر…` : `${fa(doneCount)} از ${fa(items.length)} انجام شد`}
                 </li>
               )}
             </ul>
-          ))
+          )
         ) : (
           excerpt && (
             <p
-              className={`whitespace-pre-line ${
-                pinned
-                  ? "mt-3 line-clamp-3 text-[14px] leading-7"
-                  : "mt-2 line-clamp-5 text-[12px] leading-[1.95]"
-              }`}
-              style={{ color: t.ink, opacity: 0.84 }}
+              className="line-clamp-3 whitespace-pre-line text-[15px] leading-7"
+              style={{ color: t.ink, opacity: 0.86 }}
             >
               {excerpt}
             </p>
           )
         )}
 
-        {/* فوتر: تاریخ کوتاه + آیکون پین مستقیم */}
+        {/* فوتر: تاریخ کوتاه در راست + یادآور/مهم/پین ظریف در چپ */}
         <div className="mt-3 flex items-center justify-between gap-2">
           <span className="min-w-0 truncate text-[11px] font-medium" style={{ color: t.sub }}>
             {shortDate(note.createdAt)}
           </span>
-          <button
-            type="button"
-            data-pin-toggle
-            aria-label={pinned ? "برداشتن سنجاق" : "سنجاق کردن به بالا"}
-            aria-pressed={pinned}
-            onClick={(e) => {
-              e.stopPropagation();
-              onUpdate({ pinned: !pinned });
-            }}
-            className="-me-1 grid size-8 shrink-0 place-items-center rounded-full transition active:scale-90"
-            style={{
-              background: pinned ? t.soft : "transparent",
-              color: pinned ? t.ink : t.sub,
-            }}
-          >
-            {pinned ? <Pin size={17} fill="currentColor" /> : <PinOff size={16} />}
-          </button>
+          <span className="flex shrink-0 items-center gap-1.5">
+            {note.favorite && (
+              <Heart size={13} fill="currentColor" style={{ color: t.sub }} aria-label="مهم" />
+            )}
+            {note.reminderAt && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-semibold leading-none"
+                style={{ background: t.soft, color: t.ink }}
+              >
+                <Bell size={11} />
+                {reminderLabel(note.reminderAt)}
+              </span>
+            )}
+            <button
+              type="button"
+              data-pin-toggle
+              aria-label={pinned ? "برداشتن سنجاق" : "سنجاق کردن به بالا"}
+              aria-pressed={pinned}
+              onClick={(e) => {
+                e.stopPropagation();
+                onUpdate({ pinned: !pinned });
+              }}
+              className="-me-1 grid size-8 shrink-0 place-items-center rounded-full transition active:scale-90"
+              style={{
+                background: pinned ? t.soft : "transparent",
+                color: pinned ? t.ink : t.sub,
+              }}
+            >
+              {pinned ? <Pin size={17} fill="currentColor" /> : <PinOff size={16} />}
+            </button>
+          </span>
         </div>
       </div>
     </article>
   );
 }
 
-export default function Home({ notes, onOpen, onRecord, onType, onSettings, onUpdate, onDelete, toast }: Props) {
+export default function Home({
+  notes,
+  todoCount,
+  reminderCount,
+  onGoTab,
+  onOpen,
+  onRecord,
+  onType,
+  onSettings,
+  onUpdate,
+  onDelete,
+  toast,
+}: Props) {
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
   const [typing, setTyping] = useState(false);
@@ -414,10 +492,7 @@ export default function Home({ notes, onOpen, onRecord, onType, onSettings, onUp
 
   const pinnedNotes = shown.filter((n) => n.pinned);
   const unpinned = shown.filter((n) => !n.pinned);
-
-  const groups = ["امروز", "دیروز", "قبلاً"]
-    .map((label) => ({ label, items: unpinned.filter((n) => dayGroup(n.createdAt) === label) }))
-    .filter((g) => g.items.length);
+  const stack = [...pinnedNotes, ...unpinned];
 
   const mascotState = cheer
     ? "done"
@@ -522,25 +597,41 @@ export default function Home({ notes, onOpen, onRecord, onType, onSettings, onUp
       </div>
 
       <div data-scroll="notes" className="no-scrollbar scroll-y scroll-fill safe-px pt-4 pb-40">
+        {/* دو کارت خلاصهٔ بالای صفحه */}
+        <div className="grid grid-cols-2 gap-3">
+          <SummaryCard
+            kind="todo"
+            label="کارها"
+            caption="باز"
+            count={todoCount}
+            onClick={() => onGoTab("todo")}
+          />
+          <SummaryCard
+            kind="reminders"
+            label="یادآورها"
+            caption="فعال"
+            count={reminderCount}
+            onClick={() => onGoTab("reminders")}
+          />
+        </div>
+
         {emptyAll && (
           <div className="mt-12 flex flex-col items-center text-center">
             <Mascot size={112} state="waiting" mood="happy" follow />
             <p className="mt-2 text-base font-bold">هنوز چیزی این‌جا نیست</p>
             <p className="mt-1 max-w-60 text-xs leading-6 text-white/45">
-              دکمهٔ نارنجی «بزن و بگو» رو بزن و هرچی تو ذهنته بگو؛ Jotty خودش می‌نویسه.
+              دکمهٔ نارنجی «بزن و بگو» رو بزن و هرچی تو ذهنت هست بگو؛ Jotty خودش می‌نویسه.
             </p>
           </div>
         )}
 
-        {pinnedNotes.length > 0 && (
-          <section data-section="pinned" className="mt-5 first:mt-0">
-            <h2 className="mb-2 flex items-center gap-1.5 text-xs font-medium text-white/40">
-              <Pin size={12} />
-              سنجاق‌شده
-            </h2>
-            <ul className="space-y-3">
-              {pinnedNotes.map((n) => (
-                <li key={n.id}>
+        {/* پشتهٔ عمودی تمام‌عرض کارت‌ها با دایرهٔ بریدگی بین هر دو کارت متوالی */}
+        {stack.length > 0 && (
+          <ul data-stack className="mt-3 flex flex-col gap-2.5">
+            {stack.map((n, i) => {
+              const next = stack[i + 1];
+              return (
+                <li key={n.id} className="relative">
                   <NoteCard
                     note={n}
                     onOpen={() => onOpen(n.id)}
@@ -550,32 +641,12 @@ export default function Home({ notes, onOpen, onRecord, onType, onSettings, onUp
                       setMenuId(n.id);
                     }}
                   />
+                  {next && <NotchBadge note={next} onClick={() => onOpen(next.id)} />}
                 </li>
-              ))}
-            </ul>
-          </section>
+              );
+            })}
+          </ul>
         )}
-
-        {groups.map((g) => (
-          <section key={g.label} data-section={g.label} className="mt-5 first:mt-0">
-            <h2 className="mb-2 text-xs font-medium text-white/40">{g.label}</h2>
-            <ul className={g.items.length > 1 ? "columns-2 gap-3" : "columns-1"}>
-              {g.items.map((n) => (
-                <li key={n.id} className="mb-3 break-inside-avoid">
-                  <NoteCard
-                    note={n}
-                    onOpen={() => onOpen(n.id)}
-                    onUpdate={(p) => onUpdate(n.id, p)}
-                    onMenu={() => {
-                      setMenuView("menu");
-                      setMenuId(n.id);
-                    }}
-                  />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
 
         {emptyShown && (
           <p className="mt-16 text-center text-sm text-white/50">

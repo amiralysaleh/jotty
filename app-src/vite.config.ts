@@ -37,7 +37,7 @@ function jottyServiceWorker(): Plugin {
       const precache = ["./", ...include.map((f) => "./" + f)];
       const sw = template
         .replace("__PRECACHE__", JSON.stringify(precache, null, 2))
-        .replace("__VERSION__", "2.3.1");
+        .replace("__VERSION__", "2.4.0");
       fs.writeFileSync(path.join(outDir, "sw.js"), sw);
       console.log(`[jotty-sw] precache ${precache.length} files`);
     },

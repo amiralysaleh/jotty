@@ -4,6 +4,7 @@
 // و در اولین اجرا یک‌بار به ساختار تازه منتقل می‌شوند.
 
 import { COLOR_CYCLE, autoTitle, guessCategory, newNote } from "./format";
+import { APP_VERSION } from "./version";
 import type { AppSettings, AppState, Category, ColorKey, CustomModelEntry, Note, Task } from "./types";
 
 const DB_NAME = "jotty";
@@ -497,7 +498,7 @@ export async function clearAllAudio() {
 export function buildBackup(state: AppState) {
   return {
     app: "jotty",
-    appVersion: "2.3.1",
+    appVersion: APP_VERSION,
     version: 3,
     exportedAt: new Date().toISOString(),
     data: JSON.parse(JSON.stringify(state)) as AppState,
