@@ -27,6 +27,7 @@ import { decodeAudioFile, encodeWav } from "./lib/recorder";
 import { applyCommands } from "./lib/punctuation";
 import { wordsToText } from "./lib/dictation";
 import { addNotifiedKey, getNotifiedKeys, showSystemNotification } from "./lib/notify";
+import { remindersFromNotes, syncReminders } from "./lib/push";
 import {
   deleteModel,
   downloadModel as downloadPackModel,
@@ -394,6 +395,35 @@ export default function App() {
       window.removeEventListener("focus", onVis);
     };
   }, [bootDone, checkReminders]);
+
+  /* همگام‌سازی یادآورهای در انتظار با Worker ابری پوش (فقط وقتی اعلان‌ها روشن است).
+     در حالت آفلاین یا نبود اشتراک بی‌صدا رد می‌شود و هیچ‌وقت UI را بلاک نمی‌کند. */
+  const pushSyncSig = useMemo(() => {
+    if (!state || !state.settings.notificationsEnabled) return "";
+    return remindersFromNotes(state.notes, getNotifiedKeys())
+      .map((r) => `${r.id}:${r.dueAt}:${r.title}:${r.body}`)
+      .sort()
+      .join("|");
+  }, [state]);
+
+  useEffect(() => {
+    if (!bootDone || !state?.settings.notificationsEnabled) return;
+    let cancelled = false;
+    const run = () => {
+      if (cancelled) return;
+      const st = stateRef.current;
+      if (!st || st.settings.notificationsEnabled !== true) return;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      void syncReminders(remindersFromNotes(st.notes, getNotifiedKeys()), true);
+    };
+    const timer = window.setTimeout(run, 900);
+    window.addEventListener("online", run);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      window.removeEventListener("online", run);
+    };
+  }, [bootDone, pushSyncSig, state?.settings.notificationsEnabled]);
 
   const bannerSnooze = useCallback(
     (mins: number) => {

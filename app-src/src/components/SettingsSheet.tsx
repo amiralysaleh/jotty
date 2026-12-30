@@ -16,12 +16,22 @@ import Sheet from "./Sheet";
 import { fa, formatBytes, formatMB } from "../lib/format";
 import {
   getNotifyPermission,
+  getNotifiedKeys,
   isIOSBrowserNotInstalled,
   notifyPermissionLabel,
   requestNotifyPermission,
   sendTestNotification,
   type NotifyPermission,
 } from "../lib/notify";
+import {
+  getPushStatus,
+  remindersFromNotes,
+  sendTestPush,
+  subscribeBackgroundPush,
+  syncReminders,
+  unsubscribeBackgroundPush,
+  type PushStatusSnapshot,
+} from "../lib/push";
 import { allPacks, langLabel, progressLabel, type ModelPack } from "../lib/tinyasr";
 import { APP_VERSION_FA } from "../lib/version";
 import type { AppSettings, AppState, DownloadState } from "../lib/types";
@@ -96,6 +106,9 @@ export default function SettingsSheet(props: Props) {
 
   const [showAll, setShowAll] = useState(false);
   const [perm, setPerm] = useState<NotifyPermission>(() => getNotifyPermission());
+  const [push, setPush] = useState<PushStatusSnapshot | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [online, setOnline] = useState<boolean>(() => (typeof navigator !== "undefined" ? navigator.onLine !== false : true));
   const [storage, setStorage] = useState<{ usage: number; quota: number } | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const modelFileRef = useRef<HTMLInputElement>(null);
@@ -108,39 +121,71 @@ export default function SettingsSheet(props: Props) {
   const packs = allPacks();
   const visible = showAll ? packs : packs.slice(0, 5);
 
+  const refreshPush = () => {
+    void getPushStatus()
+      .then((snap) => setPush(snap))
+      .catch(() => {
+        /* ignore */
+      });
+  };
+
   useEffect(() => {
-    const refreshPerm = () => setPerm(getNotifyPermission());
+    const refreshPerm = () => {
+      setPerm(getNotifyPermission());
+      refreshPush();
+    };
     refreshPerm();
+    const onOnline = () => setOnline(true);
+    const onOffline = () => setOnline(false);
     document.addEventListener("visibilitychange", refreshPerm);
     window.addEventListener("focus", refreshPerm);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
     return () => {
       document.removeEventListener("visibilitychange", refreshPerm);
       window.removeEventListener("focus", refreshPerm);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
     };
   }, []);
 
   const toggleNotifications = async (v: boolean) => {
-    onPatchSettings({ notificationsEnabled: v });
+    if (pushBusy) return;
     if (!v) {
+      onPatchSettings({ notificationsEnabled: false });
+      setPushBusy(true);
+      await unsubscribeBackgroundPush();
+      setPushBusy(false);
+      refreshPush();
       toast("اعلان‌ها خاموش شد");
       return;
     }
-    const p = getNotifyPermission();
-    if (p === "default") {
-      const np = await requestNotifyPermission();
-      setPerm(np);
-      if (np === "granted") toast("اعلان‌ها روشن شد");
-      else if (np === "denied") toast("مرورگر اجازهٔ اعلان نداد؛ از تنظیمات مرورگر مجازش کن");
-    } else if (p === "granted") {
-      toast("اعلان‌ها روشن شد");
-    } else if (p === "denied") {
-      toast("اعلان در مرورگر مسدود است؛ از تنظیمات مرورگر اجازه بده");
+    onPatchSettings({ notificationsEnabled: true });
+    setPushBusy(true);
+    const res = await subscribeBackgroundPush();
+    if (res.ok) {
+      await syncReminders(remindersFromNotes(state.notes, getNotifiedKeys()), true);
+      toast("اعلان پس‌زمینه فعال شد");
+    } else if (res.reason === "ios_needs_install") {
+      toast("برای اعلان پس‌زمینه، Jotty را از آیکون صفحهٔ اصلی باز کن");
+    } else if (res.reason === "permission_denied") {
+      toast("مرورگر اجازهٔ اعلان نداد؛ از تنظیمات مرورگر مجازش کن");
+    } else if (res.reason === "permission_default") {
+      toast("برای اعلان پس‌زمینه اجازهٔ اعلان لازم است");
+    } else if (res.reason === "offline") {
+      toast("نیاز به اینترنت برای فعال‌سازی اعلان پس‌زمینه");
+    } else if (res.reason === "unsupported" || res.reason === "subscribe_failed") {
+      toast("این مرورگر اعلان پس‌زمینه را پشتیبانی نمی‌کند؛ اعلان داخل برنامه فعال است");
     } else {
-      toast("این مرورگر اعلان سیستم را پشتیبانی نمی‌کند");
+      toast("اعلان پس‌زمینه فعال نشد؛ اعلان داخل برنامه فعال است");
     }
+    setPushBusy(false);
+    setPerm(getNotifyPermission());
+    refreshPush();
   };
 
   const testNotification = async () => {
+    if (pushBusy) return;
     let p = getNotifyPermission();
     if (p === "default") {
       p = await requestNotifyPermission();
@@ -154,10 +199,48 @@ export default function SettingsSheet(props: Props) {
       toast("اعلان در مرورگر مسدود است؛ از تنظیمات مرورگر اجازه بده");
       return;
     }
+    setPushBusy(true);
+    // اگر اشتراک پس‌زمینه فعال است، یک پوش واقعی از Worker بفرست (حتی با بستن برنامه می‌رسد)
+    if (push?.subscribed) {
+      const res = await sendTestPush();
+      if (res.ok) {
+        setPushBusy(false);
+        refreshPush();
+        toast("اعلان آزمایشی پس‌زمینه فرستاده شد");
+        return;
+      }
+      if (res.reason === "gone") refreshPush();
+      // آفلاین یا نبود اشتراک ⇒ ادامه به اعلان محلی
+    }
     const ok = await sendTestNotification();
+    setPushBusy(false);
     setPerm(getNotifyPermission());
     toast(ok ? "اعلان تست ارسال شد" : "ارسال اعلان ممکن نشد");
   };
+
+  const pushStatus = (() => {
+    if (!settings.notificationsEnabled) {
+      return { key: "disabled", label: "غیرفعال", tone: "muted" as const };
+    }
+    if (!push) return { key: "checking", label: "در حال بررسی…", tone: "muted" as const };
+    if (push.iosNeedsInstall) {
+      return { key: "ios-needs-install", label: "نیاز به نصب روی صفحهٔ اصلی (iOS)", tone: "warn" as const };
+    }
+    if (!push.supported) return { key: "unsupported", label: "پشتیبانی‌نشده", tone: "muted" as const };
+    if (push.permission === "denied") {
+      return { key: "denied", label: "مجوز مرورگر مسدود است", tone: "bad" as const };
+    }
+    if (push.subscribed) {
+      return online
+        ? { key: "subscribed", label: "اعلان پس‌زمینه فعال است", tone: "good" as const }
+        : { key: "needs-internet", label: "نیاز به اینترنت برای همگام‌سازی", tone: "warn" as const };
+    }
+    if (push.permission !== "granted") {
+      return { key: "needs-permission", label: "نیاز به مجوز اعلان", tone: "warn" as const };
+    }
+    if (!online) return { key: "needs-internet", label: "نیاز به اینترنت برای همگام‌سازی", tone: "warn" as const };
+    return { key: "not-connected", label: "هنوز متصل نشده", tone: "warn" as const };
+  })();
 
   useEffect(() => {
     (async () => {
@@ -458,7 +541,7 @@ export default function SettingsSheet(props: Props) {
             <div className="min-w-0">
               <div className="text-sm">اعلان‌ها و پوش نوتیفیکیشن</div>
               <div className="text-[11px] leading-5 text-white/40">
-                نمایش اعلان سیستم وقتی Jotty باز یا در پس‌زمینه فعال است
+                اعلان داخل برنامه + پوش واقعی پس‌زمینه (حتی وقتی Jotty بسته است؛ نیازمند اینترنت)
               </div>
             </div>
             <Toggle
@@ -489,6 +572,29 @@ export default function SettingsSheet(props: Props) {
             </span>
           </div>
 
+          <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/10 pt-3">
+            <div className="min-w-0">
+              <div className="text-sm">اعلان پس‌زمینه</div>
+              <div className="text-[11px] leading-5 text-white/40">
+                ارسال یادآور از سرور حتی وقتی Jotty بسته است
+              </div>
+            </div>
+            <span
+              data-push-status={pushStatus.key}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-bold ${
+                pushStatus.tone === "good"
+                  ? "bg-[#B5E37A]/15 text-[#B5E37A]"
+                  : pushStatus.tone === "bad"
+                    ? "bg-[#e5484d]/15 text-[#ff8a8f]"
+                    : pushStatus.tone === "warn"
+                      ? "bg-[#f8a01c]/15 text-[#ffd79a]"
+                      : "bg-white/10 text-white/60"
+              }`}
+            >
+              {pushStatus.label}
+            </span>
+          </div>
+
           {isIOSBrowserNotInstalled() && (
             <p className="mt-3 rounded-2xl bg-[#f8a01c]/10 px-3 py-2.5 text-[11px] leading-5 text-[#ffd79a]">
               در <bdi dir="ltr">iPhone</bdi>، وب‌پوش و اعلان سیستم فقط وقتی <bdi dir="ltr">Jotty</bdi> روی صفحهٔ اصلی نصب شده باشد
@@ -508,13 +614,13 @@ export default function SettingsSheet(props: Props) {
 
           <div className="mt-3 space-y-1.5 border-t border-white/10 pt-3 text-[11px] leading-5 text-white/40">
             <p>
-              اعلان‌های داخل برنامه و مرورگر وقتی Jotty باز یا در پس‌زمینه فعال است می‌آیند. برای زنگ خوردن قطعی وقتی
-              برنامه کاملاً بسته است، از خروجی تقویم (<bdi dir="ltr">.ics</bdi>) پایین هر یادآور استفاده کن تا در تقویم
-              بومی iPhone ثبت شود.
+              وقتی اعلان‌ها روشن باشد، یادآورهای در انتظار با یک سرور رایگان (<bdi dir="ltr">Cloudflare Worker</bdi>) همگام
+              می‌شوند تا حتی وقتی Jotty کاملاً بسته است، اعلانشان برسد. فقط زمان یادآور و متن کوتاه آن به سرور می‌رود و
+              هیچ یادداشتی ذخیره نمی‌شود.
             </p>
             <p>
-              زیرساخت <bdi dir="ltr">push</bdi> و <bdi dir="ltr">notificationclick</bdi> در <bdi dir="ltr">Service Worker</bdi> هم برای
-              اتصال به یک سرور پوش در آینده آماده است.
+              روی <bdi dir="ltr">iPhone</bdi> برای اعلان پس‌زمینه، <bdi dir="ltr">Jotty</bdi> باید از آیکون صفحهٔ اصلی باز شود و
+              اینترنت روشن باشد. خروجی تقویم (<bdi dir="ltr">.ics</bdi>) پایین هر یادآور هم همچنان بدون اینترنت کار می‌کند.
             </p>
           </div>
         </section>
