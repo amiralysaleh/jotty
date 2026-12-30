@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Archive,
   ArchiveRestore,
@@ -25,6 +25,7 @@ import {
   X,
 } from "lucide-react";
 import Mascot from "../components/Mascot";
+import { MascotPeek, makeLooks, newSessionSeed, type CardLook } from "../components/MascotOutline";
 import Sheet from "../components/Sheet";
 import ReminderSheet from "../components/ReminderSheet";
 import { getLang, t, useI18n, type I18nKey } from "../lib/i18n";
@@ -178,25 +179,6 @@ const KIND_META: Record<CardKind, { labelKey: I18nKey; icon: typeof FileText }> 
   note: { labelKey: "kind.note", icon: FileText },
 };
 
-/* خطوط دایره‌ای هم‌مرکز مینیمال — حلقه‌های ظریف گوشهٔ کارت مثل رفرنس */
-function RingLines({ className }: { className?: string }) {
-  const radii = [18, 32, 46, 60, 74, 88, 102, 116, 130];
-  return (
-    <svg
-      viewBox="0 0 280 280"
-      className={className}
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.2"
-    >
-      {radii.map((r) => (
-        <circle key={r} cx="140" cy="140" r={r} />
-      ))}
-    </svg>
-  );
-}
-
 /* دایرهٔ شناور وسط مرز هر دو کارت: حلقهٔ بریدگی مشکی + دایرهٔ تیره با آیکون نوع کارت بعدی */
 function NotchBadge({ note, onClick }: { note: Note; onClick: () => void }) {
   const kind = noteKind(note);
@@ -314,11 +296,13 @@ function CheckPill({
 
 function NoteCard({
   note,
+  look,
   onOpen,
   onUpdate,
   onMenu,
 }: {
   note: Note;
+  look: CardLook;
   onOpen: () => void;
   onUpdate: (p: Partial<Note>) => void;
   onMenu: () => void;
@@ -348,10 +332,10 @@ function NoteCard({
       className="relative cursor-pointer overflow-hidden rounded-[32px] text-start transition active:scale-[0.99]"
       style={{ background: t2.bg, color: t2.ink, boxShadow: CARD_SHADOW }}
     >
-      {/* حلقه‌های ظریف تزئینی گوشهٔ پایین-شروع */}
-      <RingLines className="pointer-events-none absolute -bottom-16 -start-16 size-64 opacity-[0.13]" />
+      {/* outline ظریف و لطیف مسکات brain — رندوم در هر بار باز شدن اپ، سرک از گوشه/لبهٔ کارت */}
+      <MascotPeek look={look} />
 
-      <div className="relative p-4">
+      <div className="relative z-10 p-4">
         {/* هدر: عنوان + چیپ نوع کارت + منوی سه‌نقطه */}
         <div className="flex items-start gap-1.5">
           <button
@@ -490,6 +474,9 @@ export default function Home({
   const [menuId, setMenuId] = useState<string | null>(null);
   const [menuView, setMenuView] = useState<"menu" | "reminder" | "delete">("menu");
 
+  /* seed تصادفی جلسه — فقط با هر بار باز شدن/رفرش اپ عوض می‌شود، نه با تعامل‌های داخلی */
+  const [sessionSeed] = useState<number>(() => newSessionSeed());
+
   useEffect(() => {
     if (!q) return setTyping(false);
     setTyping(true);
@@ -517,6 +504,19 @@ export default function Home({
   const pinnedNotes = shown.filter((n) => n.pinned);
   const unpinned = shown.filter((n) => !n.pinned);
   const stack = [...pinnedNotes, ...unpinned];
+
+  /* ترتیب پایدار همهٔ یادداشت‌ها (بی‌تأثیر از فیلتر/جست‌وجو) — برای حل تداخل همسایه‌ها */
+  const lookOrder = useMemo(() => {
+    const base = [...notes].sort((a, b) => b.createdAt - a.createdAt);
+    return [
+      ...base.filter((n) => !n.archived && n.pinned),
+      ...base.filter((n) => !n.archived && !n.pinned),
+      ...base.filter((n) => n.archived),
+    ].map((n) => n.id);
+  }, [notes]);
+  const lookOrderKey = lookOrder.join("|");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const looks = useMemo(() => makeLooks(sessionSeed, lookOrderKey ? lookOrderKey.split("|") : []), [sessionSeed, lookOrderKey]);
 
   const mascotState = cheer
     ? "done"
@@ -659,6 +659,7 @@ export default function Home({
                 <li key={n.id} className="relative">
                   <NoteCard
                     note={n}
+                    look={looks.get(n.id) ?? makeLooks(sessionSeed, [n.id]).get(n.id)!}
                     onOpen={() => onOpen(n.id)}
                     onUpdate={(p) => onUpdate(n.id, p)}
                     onMenu={() => {
