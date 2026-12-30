@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Loader2, Mic, Pause, Play, X } from "lucide-react";
 import Mascot from "../components/Mascot";
-import { clock, fa, join, words } from "../lib/format";
+import { clock, join, num, words } from "../lib/format";
+import { t, useI18n } from "../lib/i18n";
 import { applyCommands, PUNCTUATION_HINT_EN, PUNCTUATION_HINT_FA } from "../lib/punctuation";
 import { dictation } from "../lib/dictation";
 import { concatFloat32 } from "../lib/recorder";
@@ -21,6 +22,7 @@ interface Props {
 }
 
 export default function Recorder({ pack, lang, settings, onLangChange, appendingTo, onCancel, onDone }: Props) {
+  const { dir } = useI18n();
   const [phase, setPhase] = useState<Phase>("starting");
   const [finalText, setFinalText] = useState("");
   const [interimText, setInterimText] = useState("");
@@ -281,18 +283,18 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
 
   const status =
     phase === "reviewed"
-      ? "بازبینی تمام شد"
+      ? t("rec.statusReviewed")
       : phase === "refining"
-        ? "دارم با دقت بیشتری بازبینی می‌کنم…"
+        ? t("rec.statusRefining")
         : phase === "starting"
-          ? "دارم آماده می‌شم…"
+          ? t("rec.statusStarting")
           : phase === "listening"
-            ? "دارم گوش می‌دم…"
+            ? t("rec.statusListening")
             : phase === "paused"
-              ? "مکث"
+              ? t("rec.statusPaused")
               : phase === "error"
-                ? "یه مشکلی پیش اومد"
-                : "آماده…";
+                ? t("rec.statusError")
+                : t("rec.statusReady");
 
   const bars = useMemo(() => Array.from({ length: 28 }, (_, i) => i), []);
 
@@ -312,12 +314,12 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
           onClick={() => void cancel()}
           disabled={busySaving}
           className="btn-round bg-[#1b1b1b] disabled:opacity-40"
-          aria-label="انصراف"
+          aria-label={t("rec.cancel")}
         >
           <X size={20} />
         </button>
-        <div className="min-w-0 max-w-44 truncate text-sm text-white/50">
-          {appendingTo ? `ادامهٔ «${appendingTo}»` : "یادداشت صوتی"}
+        <div dir="auto" className="min-w-0 max-w-44 truncate text-sm text-white/50">
+          {appendingTo ? t("rec.append", { title: appendingTo }) : t("rec.voiceNote")}
         </div>
         {pack.langs.length > 1 ? (
           <div className="flex shrink-0 rounded-full bg-[#1b1b1b] p-1 text-xs">
@@ -331,7 +333,7 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
                   lang === code ? "bg-white text-black" : "text-white/50"
                 }`}
               >
-                {code === "fa" ? "فا" : code.toUpperCase()}
+                {code === "fa" ? t("rec.langFa") : code.toUpperCase()}
               </button>
             ))}
           </div>
@@ -354,12 +356,12 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
             aria-live="polite"
             className="mt-2 flex flex-col items-center text-center"
           >
-            <div className="text-base font-bold text-white">دارم با دقت بیشتری بازبینی می‌کنم…</div>
-            <div className="mt-1 text-xs text-white/55">مرتب‌سازی کلمات و اصلاح متن</div>
+            <div className="text-base font-bold text-white">{t("rec.refiningTitle")}</div>
+            <div className="mt-1 text-xs text-white/55">{t("rec.refiningSub")}</div>
             <div
               data-refine-progress
               role="progressbar"
-              aria-label="پیشرفت بازبینی"
+              aria-label={t("rec.refineProgressAria")}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(refineProgress * 100)}
@@ -373,8 +375,8 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
           </div>
         ) : phase === "reviewed" ? (
           <div data-refine-status className="pop mt-2 flex flex-col items-center text-center" aria-live="polite">
-            <div className="text-base font-bold text-white">بازبینی تمام شد</div>
-            <div className="mt-1 text-xs text-white/55">متن نهایی آماده‌ست</div>
+            <div className="text-base font-bold text-white">{t("rec.reviewedTitle")}</div>
+            <div className="mt-1 text-xs text-white/55">{t("rec.reviewedSub")}</div>
           </div>
         ) : (
           <div className="mt-2 text-center text-sm text-white/60" aria-live="polite">
@@ -396,7 +398,7 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
                 onClick={() => void startSession()}
                 className="rounded-full bg-black px-4 py-1.5 text-white"
               >
-                دوباره
+                {t("common.tryAgain")}
               </button>
             </div>
           </div>
@@ -421,7 +423,7 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
         ) : (
           !err && (
             <div className="text-lg leading-9 text-black/40">
-              {busyRefining ? "متن در حال آماده‌سازی…" : "هرچی تو ذهنت هست بگو…"}
+              {busyRefining ? t("rec.preparingText") : t("rec.sayAnything")}
               {settings.commands && !busyRefining && (
                 <p className="mt-4 text-xs leading-6">
                   {/^en/i.test(lang) ? PUNCTUATION_HINT_EN : PUNCTUATION_HINT_FA}
@@ -440,7 +442,7 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
           disabled={!skipReady}
           className="mx-auto mt-3 rounded-full bg-white/10 px-4 py-1.5 text-xs text-white/70 transition active:scale-95 disabled:opacity-40"
         >
-          استفاده از متن فعلی
+          {t("rec.useCurrentText")}
         </button>
       )}
 
@@ -459,8 +461,8 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
       </div>
 
       <div className="flex items-center justify-between" dir="ltr">
-        <div className="w-20 text-center text-xs text-white/40" dir="rtl">
-          {`${fa(wordCount)} کلمه`}
+        <div className="w-20 text-center text-xs text-white/40" dir={dir}>
+          {wordCount === 1 ? t("rec.wordsOne") : t("rec.words", { n: num(wordCount) })}
         </div>
         <button
           data-main-control
@@ -469,7 +471,7 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
           className={`grid size-20 place-items-center rounded-full transition active:scale-90 disabled:opacity-40 ${
             live ? "bg-white text-black" : "bg-[#f8a01c] text-black"
           }`}
-          aria-label={live || phase === "starting" ? "مکث" : "ادامهٔ ضبط"}
+          aria-label={live || phase === "starting" ? t("rec.pauseAria") : t("rec.resumeAria")}
         >
           {phase === "refining" ? (
             <Loader2 size={30} className="animate-spin" />
@@ -487,7 +489,7 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
             onClick={() => void save()}
             disabled={!finalText.trim() || busySaving || phase === "starting"}
             className="btn-round size-14! bg-[#B5E37A] text-black disabled:opacity-30"
-            aria-label="ذخیره"
+            aria-label={t("rec.saveAria")}
           >
             <Check size={26} strokeWidth={3} />
           </button>

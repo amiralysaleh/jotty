@@ -1,5 +1,7 @@
 // ساخت فایل تقویم .ics برای یادآورها (سازگار با Apple Calendar، Google Calendar، Outlook و …)
 
+import { t } from "./i18n";
+
 function icsEscape(text: string) {
   return String(text ?? "")
     .replace(/\\/g, "\\\\")
@@ -53,11 +55,11 @@ export function buildIcs({
     `DTSTAMP:${stamp}`,
     `DTSTART:${icsDate(startDate)}`,
     `DTEND:${icsDate(endDate)}`,
-    `SUMMARY:${icsEscape(title || "یادآور")}`,
-    `DESCRIPTION:${icsEscape(description || "یادآور از برنامهٔ Jotty")}`,
+    `SUMMARY:${icsEscape(title || t("ics.defaultTitle"))}`,
+    `DESCRIPTION:${icsEscape(description || t("ics.defaultDesc"))}`,
     "BEGIN:VALARM",
     "ACTION:DISPLAY",
-    `DESCRIPTION:${icsEscape(title || "یادآور")}`,
+    `DESCRIPTION:${icsEscape(title || t("ics.defaultTitle"))}`,
     `TRIGGER:-PT${Math.max(0, Math.round(alarmMinutesBefore))}M`,
     "END:VALARM",
     "END:VEVENT",

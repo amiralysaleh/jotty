@@ -2,7 +2,8 @@ import { useRef } from "react";
 import { Download, LoaderCircle, Upload, X } from "lucide-react";
 import Mascot from "./Mascot";
 import Portal from "./Portal";
-import { fa, formatMB } from "../lib/format";
+import { formatMB, num } from "../lib/format";
+import { t } from "../lib/i18n";
 import { progressLabel, type ModelPack } from "../lib/tinyasr";
 import type { DownloadState } from "../lib/types";
 
@@ -20,7 +21,7 @@ export default function ModelDownloadModal({ pack, dl, onStart, onClose, onImpor
   const fileRef = useRef<HTMLInputElement>(null);
   const busy = !!dl && BUSY.includes(dl.phase);
   const done = dl?.phase === "done";
-  const error = dl?.phase === "error" ? dl.error || "دانلود ناموفق بود" : "";
+  const error = dl?.phase === "error" ? dl.error || t("mdl.failedDefault") : "";
   const percent = Math.max(0, Math.min(100, Math.round((dl?.percent || 0) * 100)));
   const loading = dl?.phase === "loading";
   const mascotState = error ? "blocked" : done ? "done" : busy ? (loading ? "thinking" : "working") : "idle";
@@ -32,12 +33,12 @@ export default function ModelDownloadModal({ pack, dl, onStart, onClose, onImpor
       style={{ paddingTop: "calc(var(--sat) + 20px)", paddingBottom: "calc(var(--sab) + 20px)" }}
       role="dialog"
       aria-modal="true"
-      aria-label="دانلود بستهٔ صوتی اولیه"
+      aria-label={t("mdl.aria")}
     >
       <div className="pop scroll-y relative max-h-full w-full max-w-sm rounded-[28px] border border-white/10 bg-[#171717] p-6 text-center shadow-2xl">
         <button
           onClick={onClose}
-          aria-label="بستن"
+          aria-label={t("mdl.close")}
           className="btn-round absolute end-3 top-3 size-9! bg-white/10 text-white/70"
         >
           <X size={18} />
@@ -48,16 +49,16 @@ export default function ModelDownloadModal({ pack, dl, onStart, onClose, onImpor
         </div>
 
         <h2 className="mt-2 text-base font-extrabold leading-7">
-          دانلود بستهٔ صوتی اولیه · {formatMB(pack.size)}
+          {t("mdl.title", { size: formatMB(pack.size) })}
         </h2>
         <p className="mt-1 text-xs leading-6 text-white/50" aria-live="polite">
           {error
-            ? "دانلود انجام نشد"
+            ? t("mdl.errorTitle")
             : done
-              ? "آماده شد!"
+              ? t("mdl.done")
               : busy
                 ? progressLabel(dl)
-                : "برای شروع ضبط، اول بستهٔ صوتی را دانلود کن"}
+                : t("mdl.hint")}
         </p>
 
         <div className="mt-4">
@@ -67,8 +68,8 @@ export default function ModelDownloadModal({ pack, dl, onStart, onClose, onImpor
               style={{ width: `${busy || done ? percent : 0}%` }}
             />
           </div>
-          <div className="mt-1.5 text-left text-[11px] text-white/40" dir="ltr">
-            {busy || done ? `${fa(percent)}٪` : ""}
+          <div className="mt-1.5 text-start text-[11px] text-white/40" dir="ltr">
+            {busy || done ? t("mdl.percent", { n: num(percent) }) : ""}
           </div>
         </div>
 
@@ -84,7 +85,7 @@ export default function ModelDownloadModal({ pack, dl, onStart, onClose, onImpor
           className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#f8a01c] py-3.5 font-bold text-black transition active:scale-95 disabled:opacity-60"
         >
           {busy ? <LoaderCircle size={20} className="animate-spin" /> : <Download size={20} />}
-          {busy ? (loading ? "آماده‌سازی…" : "در حال دانلود…") : error ? "تلاش دوباره" : "دانلود"}
+          {busy ? (loading ? t("mdl.preparing") : t("mdl.downloading")) : error ? t("mdl.retry") : t("mdl.download")}
         </button>
 
         {error && (
@@ -105,12 +106,9 @@ export default function ModelDownloadModal({ pack, dl, onStart, onClose, onImpor
               className="flex w-full items-center justify-center gap-2 rounded-full bg-white/10 py-3 text-sm font-bold text-white active:scale-95"
             >
               <Upload size={18} />
-              وارد کردن فایل
+              {t("mdl.import")}
             </button>
-            <p className="mt-2 text-[11px] leading-5 text-white/40">
-              فایل «<bdi dir="ltr">.tzf.gz</bdi>» یا «<bdi dir="ltr">.tzf</bdi>» مدل را از حافظهٔ دستگاه انتخاب کن.
-              این گزینه از تنظیمات هم همیشه در دسترس است.
-            </p>
+            <p className="mt-2 text-[11px] leading-5 text-white/40">{t("mdl.importHint")}</p>
           </div>
         )}
       </div>

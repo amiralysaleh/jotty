@@ -3,6 +3,7 @@ import {
   Archive,
   ArchiveRestore,
   ArrowUpLeft,
+  ArrowUpRight,
   Bell,
   Calendar,
   Check,
@@ -26,13 +27,16 @@ import {
 import Mascot from "../components/Mascot";
 import Sheet from "../components/Sheet";
 import ReminderSheet from "../components/ReminderSheet";
+import { getLang, t, useI18n, type I18nKey } from "../lib/i18n";
 import {
-  CATEGORIES,
+  CATEGORY_KEYS,
   COLORS,
   autoTitle,
-  fa,
+  categoryLabel,
+  categorySearchText,
   flip,
   lines,
+  num,
   reminderLabel,
   shortDate,
 } from "../lib/format";
@@ -165,13 +169,13 @@ function noteKind(n: Note): CardKind {
   return "note";
 }
 
-const KIND_META: Record<CardKind, { label: string; icon: typeof FileText }> = {
-  reminder: { label: "یادآور", icon: Bell },
-  list: { label: "چک‌لیست", icon: ListChecks },
-  idea: { label: "ایده", icon: Lightbulb },
-  meeting: { label: "جلسه", icon: Calendar },
-  pinned: { label: "سنجاق", icon: Pin },
-  note: { label: "یادداشت", icon: FileText },
+const KIND_META: Record<CardKind, { labelKey: I18nKey; icon: typeof FileText }> = {
+  reminder: { labelKey: "kind.reminder", icon: Bell },
+  list: { labelKey: "kind.list", icon: ListChecks },
+  idea: { labelKey: "kind.idea", icon: Lightbulb },
+  meeting: { labelKey: "kind.meeting", icon: Calendar },
+  pinned: { labelKey: "kind.pinned", icon: Pin },
+  note: { labelKey: "kind.note", icon: FileText },
 };
 
 /* خطوط دایره‌ای هم‌مرکز مینیمال — حلقه‌های ظریف گوشهٔ کارت مثل رفرنس */
@@ -202,7 +206,7 @@ function NotchBadge({ note, onClick }: { note: Note; onClick: () => void }) {
       type="button"
       data-notch
       data-kind={kind}
-      aria-label={`باز کردن ${note.title || "یادداشت"}`}
+      aria-label={note.title ? t("note.open", { title: note.title }) : t("note.openDefault")}
       onClick={(e) => {
         e.stopPropagation();
         onClick();
@@ -229,26 +233,28 @@ function SummaryCard({
   count: number;
   onClick: () => void;
 }) {
+  const { dir } = useI18n();
+  const Arrow = dir === "rtl" ? ArrowUpLeft : ArrowUpRight;
   return (
     <button
       type="button"
       data-summary={kind}
       onClick={onClick}
-      className="flex flex-col justify-between rounded-[28px] bg-[#171717] p-4 text-right ring-1 ring-white/[0.06] transition active:scale-[0.98]"
+      className="flex flex-col justify-between rounded-[28px] bg-[#171717] p-4 text-start ring-1 ring-white/[0.06] transition active:scale-[0.98]"
     >
       <span className="flex items-start justify-between gap-2">
         <span className="text-[14px] font-bold leading-6 text-white/80">{label}</span>
-        <ArrowUpLeft size={18} className="mt-1 shrink-0 text-white/50" />
+        <Arrow size={18} className="mt-1 shrink-0 text-white/50" />
       </span>
       <span className="mt-5 flex items-baseline gap-1.5">
-        <span className="text-[32px] font-extrabold leading-none">{fa(count)}</span>
+        <span className="text-[32px] font-extrabold leading-none">{num(count)}</span>
         <span className="text-[11px] font-medium text-white/40">{caption}</span>
       </span>
     </button>
   );
 }
 
-/* قرص چک‌لیست — دایره سمت راست (RTL)، متن کنارش؛ تیک‌خورده: دایرهٔ رنگی با تیک سفید و متن خط‌خورده */
+/* قرص چک‌لیست — دایره سمت شروع (RTL راست / LTR چپ)، متن کنارش؛ تیک‌خورده: دایرهٔ رنگی با تیک سفید و متن خط‌خورده */
 function CheckPill({
   item,
   done,
@@ -275,7 +281,7 @@ function CheckPill({
         e.stopPropagation();
         onToggle();
       }}
-      className={`flex items-center gap-2 rounded-full text-right transition active:scale-[0.97] ${
+      className={`flex items-center gap-2 rounded-full text-start transition active:scale-[0.97] ${
         wide ? "w-full px-2 py-1.5" : "shrink-0 px-2.5 py-2"
       } ${className}`}
       style={{
@@ -295,6 +301,7 @@ function CheckPill({
         {done && <Check size={13} strokeWidth={3.6} color={theme.accentInk} />}
       </span>
       <span
+        dir="auto"
         className={`min-w-0 truncate text-[13px] font-semibold leading-5 ${
           done ? "line-through opacity-45" : ""
         }`}
@@ -316,14 +323,15 @@ function NoteCard({
   onUpdate: (p: Partial<Note>) => void;
   onMenu: () => void;
 }) {
-  const t = CARD_THEME[note.color];
+  const t2 = CARD_THEME[note.color];
   const pinned = note.pinned;
   const kind = noteKind(note);
   const Kind = KIND_META[kind];
   const KindIcon = Kind.icon;
   const items = note.isList ? lines(note.body) : [];
   const doneCount = items.filter((l) => note.done.includes(l)).length;
-  const excerpt = note.isList ? "" : lines(note.body).join("، ");
+  const sep = getLang() === "fa" ? "، " : ", ";
+  const excerpt = note.isList ? "" : lines(note.body).join(sep);
   const visible = items.slice(0, 3);
   const rest = items.length - visible.length;
 
@@ -337,14 +345,14 @@ function NoteCard({
       data-layout="stack"
       data-kind={kind}
       onClick={onOpen}
-      className="relative cursor-pointer overflow-hidden rounded-[32px] text-right transition active:scale-[0.99]"
-      style={{ background: t.bg, color: t.ink, boxShadow: CARD_SHADOW }}
+      className="relative cursor-pointer overflow-hidden rounded-[32px] text-start transition active:scale-[0.99]"
+      style={{ background: t2.bg, color: t2.ink, boxShadow: CARD_SHADOW }}
     >
-      {/* حلقه‌های ظریف تزئینی گوشهٔ چپ پایین */}
-      <RingLines className="pointer-events-none absolute -bottom-16 -left-16 size-64 opacity-[0.13]" />
+      {/* حلقه‌های ظریف تزئینی گوشهٔ پایین-شروع */}
+      <RingLines className="pointer-events-none absolute -bottom-16 -start-16 size-64 opacity-[0.13]" />
 
       <div className="relative p-4">
-        {/* هدر: عنوان راست‌چین + چیپ نوع کارت + منوی سه‌نقطه چپ */}
+        {/* هدر: عنوان + چیپ نوع کارت + منوی سه‌نقطه */}
         <div className="flex items-start gap-1.5">
           <button
             type="button"
@@ -352,20 +360,20 @@ function NoteCard({
               e.stopPropagation();
               onOpen();
             }}
-            className="min-w-0 flex-1 text-right"
-            aria-label={`باز کردن ${note.title || "یادداشت"}`}
+            className="min-w-0 flex-1 text-start"
+            aria-label={note.title ? t("note.open", { title: note.title }) : t("note.openDefault")}
           >
-            <span className="line-clamp-2 text-[19px] font-extrabold leading-7">
-              {note.title || "بدون عنوان"}
+            <span dir="auto" className="line-clamp-2 text-[19px] font-extrabold leading-7">
+              {note.title || t("note.untitled")}
             </span>
           </button>
           <span
             data-kind-chip
             className="mt-1 inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold leading-none"
-            style={{ background: t.soft, color: t.ink }}
+            style={{ background: t2.soft, color: t2.ink }}
           >
             <KindIcon size={11} />
-            {Kind.label}
+            {t(Kind.labelKey)}
           </span>
           <button
             type="button"
@@ -373,10 +381,10 @@ function NoteCard({
               e.stopPropagation();
               onMenu();
             }}
-            aria-label="منوی کارت"
+            aria-label={t("note.menu")}
             data-card-menu
             className="-me-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-full transition active:scale-90"
-            style={{ background: t.soft, color: t.ink }}
+            style={{ background: t2.soft, color: t2.ink }}
           >
             <MoreHorizontal size={20} />
           </button>
@@ -391,15 +399,17 @@ function NoteCard({
                   <CheckPill
                     item={item}
                     done={note.done.includes(item)}
-                    theme={t}
+                    theme={t2}
                     onToggle={() => toggle(item)}
                     wide
                   />
                 </li>
               ))}
               {(rest > 0 || doneCount > 0) && (
-                <li className="px-1 text-[11px] font-medium" style={{ color: t.sub }}>
-                  {rest > 0 ? `و ${fa(rest)} مورد دیگر…` : `${fa(doneCount)} از ${fa(items.length)} انجام شد`}
+                <li className="px-1 text-[11px] font-medium" style={{ color: t2.sub }}>
+                  {rest > 0
+                    ? t("note.more", { n: num(rest) })
+                    : t("note.checklistProgress", { done: num(doneCount), total: num(items.length) })}
                 </li>
               )}
             </ul>
@@ -407,27 +417,28 @@ function NoteCard({
         ) : (
           excerpt && (
             <p
+              dir="auto"
               className="line-clamp-3 whitespace-pre-line text-[15px] leading-7"
-              style={{ color: t.ink, opacity: 0.86 }}
+              style={{ color: t2.ink, opacity: 0.86 }}
             >
               {excerpt}
             </p>
           )
         )}
 
-        {/* فوتر: تاریخ کوتاه در راست + یادآور/مهم/پین ظریف در چپ */}
+        {/* فوتر: تاریخ کوتاه + یادآور/مهم/پین ظریف */}
         <div className="mt-3 flex items-center justify-between gap-2">
-          <span className="min-w-0 truncate text-[11px] font-medium" style={{ color: t.sub }}>
+          <span className="min-w-0 truncate text-[11px] font-medium" style={{ color: t2.sub }}>
             {shortDate(note.createdAt)}
           </span>
           <span className="flex shrink-0 items-center gap-1.5">
             {note.favorite && (
-              <Heart size={13} fill="currentColor" style={{ color: t.sub }} aria-label="مهم" />
+              <Heart size={13} fill="currentColor" style={{ color: t2.sub }} aria-label={t("note.favoriteAria")} />
             )}
             {note.reminderAt && (
               <span
                 className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10.5px] font-semibold leading-none"
-                style={{ background: t.soft, color: t.ink }}
+                style={{ background: t2.soft, color: t2.ink }}
               >
                 <Bell size={11} />
                 {reminderLabel(note.reminderAt)}
@@ -436,7 +447,7 @@ function NoteCard({
             <button
               type="button"
               data-pin-toggle
-              aria-label={pinned ? "برداشتن سنجاق" : "سنجاق کردن به بالا"}
+              aria-label={pinned ? t("note.unpin") : t("note.pin")}
               aria-pressed={pinned}
               onClick={(e) => {
                 e.stopPropagation();
@@ -444,8 +455,8 @@ function NoteCard({
               }}
               className="-me-1 grid size-8 shrink-0 place-items-center rounded-full transition active:scale-90"
               style={{
-                background: pinned ? t.soft : "transparent",
-                color: pinned ? t.ink : t.sub,
+                background: pinned ? t2.soft : "transparent",
+                color: pinned ? t2.ink : t2.sub,
               }}
             >
               {pinned ? <Pin size={17} fill="currentColor" /> : <PinOff size={16} />}
@@ -470,6 +481,8 @@ export default function Home({
   onDelete,
   toast,
 }: Props) {
+  useI18n();
+  const dir = getLang() === "fa" ? "rtl" : "ltr";
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
   const [typing, setTyping] = useState(false);
@@ -480,14 +493,14 @@ export default function Home({
   useEffect(() => {
     if (!q) return setTyping(false);
     setTyping(true);
-    const t = setTimeout(() => setTyping(false), 900);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setTyping(false), 900);
+    return () => clearTimeout(timer);
   }, [q]);
 
   useEffect(() => {
     if (!cheer) return;
-    const t = setTimeout(() => setCheer(false), 3000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setCheer(false), 3000);
+    return () => clearTimeout(timer);
   }, [cheer]);
 
   const active = notes.filter((n) => !n.archived);
@@ -495,7 +508,7 @@ export default function Home({
     .filter((n) => filter === "all" || filter === "archived" || (filter === "favorite" ? n.favorite : n.category === filter))
     .filter((n) =>
       searchIncludes(
-        [n.title, n.body, ...n.done, ...n.highlights, CATEGORIES[n.category]].join(" "),
+        [n.title, n.body, ...n.done, ...n.highlights, categorySearchText(n.category)].join(" "),
         q,
       ),
     )
@@ -516,10 +529,10 @@ export default function Home({
           : "idle";
 
   const chips: [Filter, string, number?][] = [
-    ["all", "همه", active.length],
-    ["favorite", "مهم"],
-    ...(Object.entries(CATEGORIES) as [Category, string][]),
-    ["archived", "بایگانی"],
+    ["all", t("cat.all"), active.length],
+    ["favorite", t("cat.favorite")],
+    ...CATEGORY_KEYS.map((c) => [c, categoryLabel(c)] as [Filter, string]),
+    ["archived", t("cat.archived")],
   ];
 
   const emptyAll = !notes.length && filter === "all" && !q;
@@ -534,9 +547,9 @@ export default function Home({
   const copyNote = async (n: Note) => {
     try {
       await navigator.clipboard.writeText([n.title, n.body].filter(Boolean).join("\n"));
-      toast("متن کپی شد");
+      toast(t("toast.copyDone"));
     } catch {
-      toast("مرورگر اجازهٔ کپی نداد");
+      toast(t("toast.copyDenied"));
     }
   };
 
@@ -544,7 +557,7 @@ export default function Home({
     const text = [n.title, n.body].filter(Boolean).join("\n");
     if (navigator.share) {
       try {
-        await navigator.share({ title: n.title || "یادداشت Jotty", text });
+        await navigator.share({ title: n.title || t("note.shareTitle"), text });
         return;
       } catch {
         /* لغو شد */
@@ -558,14 +571,16 @@ export default function Home({
     <div className="relative flex h-full min-h-0 flex-col">
       <div className="safe-px flex-none" style={{ paddingTop: "calc(var(--sat) + 14px)" }}>
         <header className="flex items-center gap-2">
-          <button onClick={() => setCheer(true)} aria-label="سلام به مسکات">
+          <button onClick={() => setCheer(true)} aria-label={t("home.greetMascot")} data-header-mascot>
             <Mascot size={76} state={mascotState} mood={cheer || (q && shown.length) ? "happy" : "neutral"} follow />
           </button>
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-extrabold">یادداشت‌های من</h1>
-            <p className="text-xs text-white/45">{fa(active.length)} یادداشت</p>
+            <h1 className="text-2xl font-extrabold">{t("home.title")}</h1>
+            <p className="text-xs text-white/45">
+              {active.length === 1 ? t("home.notesCountOne") : t("home.notesCount", { n: num(active.length) })}
+            </p>
           </div>
-          <button onClick={onSettings} className="btn-round bg-[#171717]" aria-label="تنظیمات">
+          <button onClick={onSettings} className="btn-round bg-[#171717]" aria-label={t("common.settings")}>
             <Settings2 size={20} />
           </button>
         </header>
@@ -575,11 +590,12 @@ export default function Home({
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="جستجو در حرف‌هات…"
+            dir="auto"
+            placeholder={t("home.searchPlaceholder")}
             className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-white/40"
           />
           {q && (
-            <button onClick={() => setQ("")} aria-label="پاک کردن جستجو">
+            <button onClick={() => setQ("")} aria-label={t("home.searchClear")}>
               <X size={18} />
             </button>
           )}
@@ -599,7 +615,7 @@ export default function Home({
               {label}
               {count !== undefined && (
                 <span className={`rounded-full px-2 text-xs ${filter === key ? "bg-black/10" : "bg-white/10"}`}>
-                  {fa(count)}
+                  {num(count)}
                 </span>
               )}
             </button>
@@ -612,15 +628,15 @@ export default function Home({
         <div className="grid grid-cols-2 gap-3">
           <SummaryCard
             kind="todo"
-            label="کارها"
-            caption="باز"
+            label={t("home.summaryTodo")}
+            caption={t("home.summaryTodoCaption")}
             count={todoCount}
             onClick={() => onGoTab("todo")}
           />
           <SummaryCard
             kind="reminders"
-            label="یادآورها"
-            caption="فعال"
+            label={t("home.summaryReminders")}
+            caption={t("home.summaryRemindersCaption")}
             count={reminderCount}
             onClick={() => onGoTab("reminders")}
           />
@@ -629,10 +645,8 @@ export default function Home({
         {emptyAll && (
           <div className="mt-12 flex flex-col items-center text-center">
             <Mascot size={112} state="waiting" mood="happy" follow />
-            <p className="mt-2 text-base font-bold">هنوز چیزی این‌جا نیست</p>
-            <p className="mt-1 max-w-60 text-xs leading-6 text-white/45">
-              دکمهٔ نارنجی «بزن و بگو» رو بزن و هرچی تو ذهنت هست بگو؛ Jotty خودش می‌نویسه.
-            </p>
+            <p className="mt-2 text-base font-bold">{t("home.emptyTitle")}</p>
+            <p className="mt-1 max-w-60 text-xs leading-6 text-white/45">{t("home.emptyBody")}</p>
           </div>
         )}
 
@@ -661,7 +675,7 @@ export default function Home({
 
         {emptyShown && (
           <p className="mt-16 text-center text-sm text-white/50">
-            {q ? "چیزی با این عبارت پیدا نشد." : filter === "archived" ? "بایگانی خالی است." : "چیزی این‌جا نیست."}
+            {q ? t("home.emptyNoMatch") : filter === "archived" ? t("home.emptyArchived") : t("home.emptyNone")}
           </p>
         )}
       </div>
@@ -671,14 +685,14 @@ export default function Home({
           className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/10 bg-white/10 p-2 backdrop-blur-xl"
           dir="ltr"
         >
-          <button onClick={onType} className="btn-round size-14! bg-black" aria-label="یادداشت تایپی">
+          <button onClick={onType} className="btn-round size-14! bg-black" aria-label={t("home.typeNote")}>
             <Plus size={24} />
           </button>
           <button
             onClick={onRecord}
             className="flex h-16 items-center gap-2 rounded-full bg-[#f8a01c] px-9 font-bold text-black transition active:scale-95"
           >
-            <span dir="rtl">بزن و بگو</span>
+            <span dir={dir}>{t("home.record")}</span>
             <Mic size={26} />
           </button>
         </div>
@@ -692,28 +706,28 @@ export default function Home({
           initialAt={menuNote.reminderAt}
           onSave={(ts) => {
             onUpdate(menuNote.id, { reminderAt: ts });
-            if (ts) toast("یادآور ثبت شد");
+            if (ts) toast(t("toast.reminderSet"));
           }}
           onClose={closeMenu}
         />
       )}
 
       {menuNote && menuView !== "reminder" && (
-        <Sheet label="منوی کارت" onClose={closeMenu}>
+        <Sheet label={t("home.cardMenu")} onClose={closeMenu}>
           <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-white/15" />
 
           {menuView === "delete" ? (
             <div>
-              <h2 className="text-lg font-extrabold">حذف یادداشت؟</h2>
+              <h2 className="text-lg font-extrabold">{t("note.deleteTitle")}</h2>
               <p className="mt-2 text-sm leading-6 text-white/55">
-                «{menuNote.title || "بدون عنوان"}» حذف می‌شود. بعدش هم می‌تونی «برگردون» رو بزنی.
+                {t("note.deleteBody", { title: menuNote.title || t("note.untitled") })}
               </p>
               <div className="mt-5 flex gap-2">
                 <button
                   onClick={() => setMenuView("menu")}
                   className="flex-1 rounded-full bg-white/10 py-3 text-sm text-white/75"
                 >
-                  انصراف
+                  {t("common.cancel")}
                 </button>
                 <button
                   onClick={() => {
@@ -722,7 +736,7 @@ export default function Home({
                   }}
                   className="flex-1 rounded-full bg-[#e5484d] py-3 text-sm font-bold text-white active:scale-95"
                 >
-                  حذف
+                  {t("common.delete")}
                 </button>
               </div>
             </div>
@@ -734,8 +748,8 @@ export default function Home({
                   style={{ background: COLORS[menuNote.color].bg }}
                   aria-hidden
                 />
-                <h2 className="min-w-0 flex-1 truncate text-base font-extrabold">
-                  {menuNote.title || "بدون عنوان"}
+                <h2 dir="auto" className="min-w-0 flex-1 truncate text-base font-extrabold">
+                  {menuNote.title || t("note.untitled")}
                 </h2>
               </div>
 
@@ -744,7 +758,7 @@ export default function Home({
                   onClick={() => {
                     onUpdate(menuNote.id, { pinned: !menuNote.pinned });
                     closeMenu();
-                    toast(menuNote.pinned ? "از سنجاق درآمد" : "سنجاق شد به بالا");
+                    toast(menuNote.pinned ? t("toast.unpinned") : t("toast.pinned"));
                   }}
                   className="flex flex-col items-center gap-1.5 rounded-2xl bg-black/40 px-2 py-3 text-[11px] font-medium text-white/85 active:scale-[0.98]"
                 >
@@ -753,7 +767,7 @@ export default function Home({
                   ) : (
                     <Pin size={19} className="text-[#f8a01c]" />
                   )}
-                  {menuNote.pinned ? "برداشتن سنجاق" : "سنجاق به بالا"}
+                  {menuNote.pinned ? t("note.menuUnpin") : t("note.menuPin")}
                 </button>
                 <button
                   onClick={() => {
@@ -763,7 +777,7 @@ export default function Home({
                   className="flex flex-col items-center gap-1.5 rounded-2xl bg-black/40 px-2 py-3 text-[11px] font-medium text-white/85 active:scale-[0.98]"
                 >
                   <Copy size={19} className="text-[#f8a01c]" />
-                  کپی متن
+                  {t("note.menuCopy")}
                 </button>
                 <button
                   onClick={() => {
@@ -773,17 +787,17 @@ export default function Home({
                   className="flex flex-col items-center gap-1.5 rounded-2xl bg-black/40 px-2 py-3 text-[11px] font-medium text-white/85 active:scale-[0.98]"
                 >
                   <Share size={19} className="text-[#f8a01c]" />
-                  اشتراک
+                  {t("note.menuShare")}
                 </button>
               </div>
 
               <div className="mt-2 grid gap-2">
                 <button
                   onClick={() => setMenuView("reminder")}
-                  className="flex items-center gap-3 rounded-2xl bg-black/40 px-4 py-3 text-right text-sm text-white/85 active:scale-[0.99]"
+                  className="flex items-center gap-3 rounded-2xl bg-black/40 px-4 py-3 text-start text-sm text-white/85 active:scale-[0.99]"
                 >
                   <Bell size={18} className="text-[#f8a01c]" />
-                  {menuNote.reminderAt ? "ویرایش یادآور" : "افزودن یادآور"}
+                  {menuNote.reminderAt ? t("note.menuEditReminder") : t("note.menuAddReminder")}
                   {menuNote.reminderAt && (
                     <span className="ms-auto text-[11px] text-white/45">{reminderLabel(menuNote.reminderAt)}</span>
                   )}
@@ -794,18 +808,18 @@ export default function Home({
                     onClick={() => {
                       downloadIcs(
                         menuNote.id,
-                        menuNote.title.trim() || autoTitle(menuNote.body) || "یادآور",
+                        menuNote.title.trim() || autoTitle(menuNote.body) || t("reminder.default"),
                         menuNote.body.slice(0, 400),
                         menuNote.reminderAt!,
                       );
                       closeMenu();
-                      toast("فایل تقویم .ics دانلود شد");
+                      toast(t("toast.icsDownloaded"));
                     }}
-                    className="flex items-center gap-3 rounded-2xl bg-black/40 px-4 py-3 text-right text-sm text-white/85 active:scale-[0.99]"
+                    className="flex items-center gap-3 rounded-2xl bg-black/40 px-4 py-3 text-start text-sm text-white/85 active:scale-[0.99]"
                   >
                     <Download size={18} className="text-[#f8a01c]" />
                     <span>
-                      دانلود فایل <bdi dir="ltr">.ics</bdi> تقویم
+                      {t("note.menuIcsPrefix")} <bdi dir="ltr">.ics</bdi> {t("note.menuIcsSuffix")}
                     </span>
                   </button>
                 )}
@@ -820,35 +834,35 @@ export default function Home({
                     if (patch.isList) {
                       toast(
                         openAfter > 0
-                          ? `به چک‌لیست تبدیل شد (${fa(openAfter)} کار باز اضافه شد)`
-                          : "به چک‌لیست تبدیل شد",
+                          ? t("toast.convertedListN", { n: num(openAfter) })
+                          : t("toast.convertedList"),
                       );
                     } else {
                       toast(
                         openBefore > 0
-                          ? `به یادداشت متنی تبدیل شد (${fa(openBefore)} کار باز از «کارها» کم شد)`
-                          : "به یادداشت متنی تبدیل شد",
+                          ? t("toast.convertedTextN", { n: num(openBefore) })
+                          : t("toast.convertedText"),
                       );
                     }
                   }}
-                  className="flex items-center gap-3 rounded-2xl bg-black/40 px-4 py-3 text-right text-sm text-white/85 active:scale-[0.99]"
+                  className="flex items-center gap-3 rounded-2xl bg-black/40 px-4 py-3 text-start text-sm text-white/85 active:scale-[0.99]"
                 >
                   <ListChecks size={18} className="text-[#f8a01c]" />
-                  {menuNote.isList ? "تبدیل به متن" : "تبدیل به چک‌لیست"}
+                  {menuNote.isList ? t("note.menuToText") : t("note.menuToChecklist")}
                 </button>
 
                 <div className="rounded-2xl bg-black/40 px-4 py-3">
-                  <div className="text-xs text-white/45">رنگ کارت</div>
+                  <div className="text-xs text-white/45">{t("note.menuCardColor")}</div>
                   <div className="mt-2.5 flex items-center justify-between gap-2">
                     {(Object.keys(COLORS) as ColorKey[]).map((c) => (
                       <button
                         key={c}
-                        aria-label={`رنگ ${COLORS[c].name}`}
+                        aria-label={t("note.menuColorAria", { name: t(`color.${c}` as I18nKey) })}
                         aria-pressed={menuNote.color === c}
                         onClick={() => {
                           onUpdate(menuNote.id, { color: c });
                           closeMenu();
-                          toast("رنگ کارت عوض شد");
+                          toast(t("toast.cardColorChanged"));
                         }}
                         className={`size-7 rounded-full transition ${
                           menuNote.color === c ? "ring-2 ring-white ring-offset-2 ring-offset-[#1b1b1b]" : ""
@@ -863,16 +877,16 @@ export default function Home({
                   onClick={() => {
                     onUpdate(menuNote.id, { favorite: !menuNote.favorite });
                     closeMenu();
-                    toast(menuNote.favorite ? "از مهم‌ها برداشته شد" : "به مهم‌ها اضافه شد");
+                    toast(menuNote.favorite ? t("toast.favoriteRemoved") : t("toast.favoriteAdded"));
                   }}
-                  className="flex items-center gap-3 rounded-2xl bg-black/40 px-4 py-3 text-right text-sm text-white/85 active:scale-[0.99]"
+                  className="flex items-center gap-3 rounded-2xl bg-black/40 px-4 py-3 text-start text-sm text-white/85 active:scale-[0.99]"
                 >
                   <Heart
                     size={18}
                     className="text-[#f8a01c]"
                     fill={menuNote.favorite ? "#f8a01c" : "none"}
                   />
-                  {menuNote.favorite ? "برداشتن از مهم‌ها" : "علامت مهم"}
+                  {menuNote.favorite ? t("note.menuUnmarkImportant") : t("note.menuMarkImportant")}
                 </button>
 
                 <button
@@ -884,33 +898,33 @@ export default function Home({
                     if (becameArchived) {
                       toast(
                         openItems > 0
-                          ? `بایگانی شد (${fa(openItems)} کار باز از «کارها» کم شد)`
-                          : "بایگانی شد",
+                          ? t("toast.archivedN", { n: num(openItems) })
+                          : t("toast.archived"),
                       );
                     } else {
                       toast(
                         openItems > 0
-                          ? `از بایگانی خارج شد (${fa(openItems)} کار باز به «کارها» اضافه شد)`
-                          : "از بایگانی خارج شد",
+                          ? t("toast.unarchivedN", { n: num(openItems) })
+                          : t("toast.unarchived"),
                       );
                     }
                   }}
-                  className="flex items-center gap-3 rounded-2xl bg-black/40 px-4 py-3 text-right text-sm text-white/85 active:scale-[0.99]"
+                  className="flex items-center gap-3 rounded-2xl bg-black/40 px-4 py-3 text-start text-sm text-white/85 active:scale-[0.99]"
                 >
                   {menuNote.archived ? (
                     <ArchiveRestore size={18} className="text-[#f8a01c]" />
                   ) : (
                     <Archive size={18} className="text-[#f8a01c]" />
                   )}
-                  {menuNote.archived ? "خروج از بایگانی" : "بایگانی"}
+                  {menuNote.archived ? t("note.menuUnarchive") : t("note.menuArchive")}
                 </button>
 
                 <button
                   onClick={() => setMenuView("delete")}
-                  className="flex items-center gap-3 rounded-2xl bg-[#e5484d]/10 px-4 py-3 text-right text-sm text-[#ff8a8f] active:scale-[0.99]"
+                  className="flex items-center gap-3 rounded-2xl bg-[#e5484d]/10 px-4 py-3 text-start text-sm text-[#ff8a8f] active:scale-[0.99]"
                 >
                   <Trash2 size={18} />
-                  حذف
+                  {t("common.delete")}
                 </button>
               </div>
             </>

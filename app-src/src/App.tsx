@@ -9,19 +9,20 @@ import Reminders from "./screens/Reminders";
 import SettingsSheet from "./components/SettingsSheet";
 import InstallGuide from "./components/InstallGuide";
 import ModelDownloadModal from "./components/ModelDownloadModal";
+import LanguageOnboarding from "./components/LanguageOnboarding";
 import TabBar, { type Tab } from "./components/TabBar";
+import { hasChosenLanguage, t, useI18n } from "./lib/i18n";
 import {
   COLOR_CYCLE,
-  PAST_REMINDER_ERROR,
   autoTitle,
-  fa,
   guessCategory,
   join,
   lines,
   newNote,
   newTask,
+  num,
+  pastReminderError,
   reminderLabel,
-  rtlIsolate,
 } from "./lib/format";
 import { decodeAudioFile, encodeWav } from "./lib/recorder";
 import { applyCommands } from "./lib/punctuation";
@@ -36,6 +37,7 @@ import {
   getPack,
   importAnyModelFile,
   listCachedModelFiles,
+  packDisplayTitle,
   refineBeamFor,
   registerCustomPack,
   type ModelPack,
@@ -78,6 +80,12 @@ interface DueBanner {
 }
 
 export default function App() {
+  // برای اطمینان از رندر دوبارهٔ کل اپ با تغییر زبان (Context)
+  useI18n();
+
+  // صفحهٔ انتخاب زبان فقط در اولین اجرای نسخهٔ نصب‌شده (standalone) و تا وقتی کاربر زبان را انتخاب نکرده
+  const [langReady, setLangReady] = useState<boolean>(() => !(isStandalone() && !hasChosenLanguage()));
+
   const [state, setState] = useState<AppState | null>(null);
   const stateRef = useRef<AppState | null>(null);
   stateRef.current = state;
@@ -230,17 +238,17 @@ export default function App() {
     };
   }, []);
 
-  // راهنمای نصب خودکار در اولین باز شدن (اگر نصب نشده باشد)
+  // راهنمای نصب خودکار در اولین باز شدن (اگر نصب نشده باشد و صفحهٔ انتخاب زبان/پرواز مسکات تمام شده باشد)
   useEffect(() => {
-    if (!bootDone) return;
+    if (!bootDone || !langReady) return;
     if (isStandalone()) return;
     if (installDismissedForever()) return;
-    const t = window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
       setInstallMode("auto");
       setInstallOpen(true);
     }, 700);
-    return () => window.clearTimeout(t);
-  }, [bootDone]);
+    return () => window.clearTimeout(timer);
+  }, [bootDone, langReady]);
 
   /* ---------------- به‌روزرسانی داده‌ها ---------------- */
 
@@ -299,7 +307,7 @@ export default function App() {
       const gone = stateRef.current?.tasks.find((t) => t.id === id);
       if (!gone) return;
       setState((prev) => (prev ? { ...prev, tasks: prev.tasks.filter((t) => t.id !== id) } : prev));
-      toast("کار حذف شد", () => {
+      toast(t("app.taskDeleted"), () => {
         setState((prev) => (prev ? { ...prev, tasks: [gone, ...prev.tasks] } : prev));
       });
     },
@@ -313,7 +321,7 @@ export default function App() {
       if (gone.audioId) void deleteAudio(gone.audioId), void refreshAudioCount();
       setState((prev) => (prev ? { ...prev, notes: prev.notes.filter((n) => n.id !== id) } : prev));
       setOpenId((cur) => (cur === id ? null : cur));
-      toast("یادداشت حذف شد", () => {
+      toast(t("app.noteDeleted"), () => {
         setState((prev) => (prev ? { ...prev, notes: [{ ...gone, audioId: null }, ...prev.notes] } : prev));
       });
     },
@@ -330,7 +338,7 @@ export default function App() {
       if (!text || !Number.isFinite(at)) return;
       // حفاظت نهایی: هیچ یادآوری با زمان گذشته در مدل ذخیره نمی‌شود
       if (at < Date.now()) {
-        toast(PAST_REMINDER_ERROR);
+        toast(pastReminderError());
         return;
       }
       const n = newNote({
@@ -341,7 +349,7 @@ export default function App() {
         reminderAt: at,
       });
       setState((prev) => (prev ? { ...prev, notes: [n, ...prev.notes] } : prev));
-      toast("یادآور ثبت شد");
+      toast(t("toast.reminderSet"));
     },
     [toast],
   );
@@ -363,8 +371,8 @@ export default function App() {
       addNotifiedKey(`${n.id}:${n.reminderAt}`);
       const item: DueBanner = {
         noteId: n.id,
-        title: n.title.trim() || autoTitle(n.body) || "یادآور",
-        body: lines(n.body).join(" ") || "یادآور Jotty",
+        title: n.title.trim() || autoTitle(n.body) || t("reminder.default"),
+        body: lines(n.body).join(" ") || t("app.reminderDefaultBody"),
         reminderAt: n.reminderAt as number,
       };
       bannerQueueRef.current.push(item);
@@ -431,7 +439,7 @@ export default function App() {
       const noteId = banner.noteId;
       updateNote(noteId, { reminderAt: Date.now() + mins * 60000 });
       showNextBanner();
-      toast(mins === 15 ? "۱۵ دقیقه دیگر یادت می‌اندازم" : "۱ ساعت دیگر یادت می‌اندازم");
+      toast(mins === 15 ? t("toast.snooze15") : t("toast.snooze1h"));
     },
     [banner, showNextBanner, toast, updateNote],
   );
@@ -440,7 +448,7 @@ export default function App() {
     if (!banner) return;
     updateNote(banner.noteId, { reminderAt: null });
     showNextBanner();
-    toast("یادآور انجام شد");
+    toast(t("toast.reminderDone"));
   }, [banner, showNextBanner, toast, updateNote]);
 
   const bannerOpen = useCallback(() => {
@@ -532,10 +540,10 @@ export default function App() {
           );
         }
         await refreshCached();
-        toast(`مدل «${pack.title}» آماده شد`);
+        toast(t("settings.toastModelReady", { title: packDisplayTitle(pack) }));
         return pack;
       } catch (err) {
-        toast("وارد کردن مدل ناموفق بود: " + ((err as Error).message || ""));
+        toast(t("settings.toastModelImportFailed", { msg: (err as Error).message || "" }));
         return null;
       } finally {
         setDownloads((prev) => {
@@ -552,7 +560,7 @@ export default function App() {
     async (packId: string) => {
       await deleteModel(packId);
       await refreshCached();
-      toast("مدل از حافظه حذف شد");
+      toast(t("settings.toastModelDeleted"));
     },
     [refreshCached, toast],
   );
@@ -566,7 +574,7 @@ export default function App() {
       const packId = st.settings.activeModel;
       const pack = getPack(packId);
       if (!pack) {
-        toast("مدل فعال پیدا نشد؛ از تنظیمات یک مدل انتخاب کن.");
+        toast(t("app.modelMissing"));
         return;
       }
       const info = await getModelInfo(packId);
@@ -579,7 +587,7 @@ export default function App() {
         return;
       }
       const note = noteId ? st.notes.find((n) => n.id === noteId) : undefined;
-      setRecorder(noteId ? { noteId, appendingTo: note?.title || "یادداشت تازه" } : {});
+      setRecorder(noteId ? { noteId, appendingTo: note?.title || t("app.appendDefault") } : {});
     },
     [toast],
   );
@@ -591,7 +599,7 @@ export default function App() {
 
   // میان‌بر «یادداشت صوتی جدید» از منوی اپ نصب‌شده (‎?new=voice) و بازکردن یادداشت از اعلان (‎?open=id)
   useEffect(() => {
-    if (!bootDone) return;
+    if (!bootDone || !langReady) return;
     const params = new URLSearchParams(window.location.search);
     const openParam = params.get("open");
     if (openParam) {
@@ -607,7 +615,7 @@ export default function App() {
       window.history.replaceState(null, "", window.location.pathname);
       void beginRecord();
     }
-  }, [bootDone, beginRecord]);
+  }, [bootDone, langReady, beginRecord]);
 
   // پیام از Service Worker هنگام کلیک روی اعلان سیستم
   useEffect(() => {
@@ -640,7 +648,7 @@ export default function App() {
         return;
       }
       const note = m.noteId ? stateRef.current?.notes.find((n) => n.id === m.noteId) : undefined;
-      setRecorder(m.noteId ? { noteId: m.noteId, appendingTo: note?.title || "یادداشت تازه" } : {});
+      setRecorder(m.noteId ? { noteId: m.noteId, appendingTo: note?.title || t("app.appendDefault") } : {});
     }
   }, [startDownload]);
 
@@ -659,7 +667,7 @@ export default function App() {
           return;
         }
         const note = m.noteId ? stateRef.current?.notes.find((n) => n.id === m.noteId) : undefined;
-        setRecorder(m.noteId ? { noteId: m.noteId, appendingTo: note?.title || "یادداشت تازه" } : {});
+        setRecorder(m.noteId ? { noteId: m.noteId, appendingTo: note?.title || t("app.appendDefault") } : {});
       }
     },
     [handleImportModel, patchSettings],
@@ -676,7 +684,7 @@ export default function App() {
         if (title) {
           const task = newTask(title);
           setState((prev) => (prev ? { ...prev, tasks: [task, ...prev.tasks] } : prev));
-          toast("کار اضافه شد", undefined, true);
+          toast(t("toast.taskAdded"), undefined, true);
           setTab("todo");
         }
         setRecorder(null);
@@ -715,7 +723,7 @@ export default function App() {
             }),
           };
         });
-        toast("به یادداشت اضافه شد", undefined, true);
+        toast(t("toast.recAppended"), undefined, true);
       } else {
         const n = newNote({
           title: autoTitle(text),
@@ -728,7 +736,7 @@ export default function App() {
         setState((prev) => (prev ? { ...prev, notes: [n, ...prev.notes] } : prev));
         setFresh(false);
         setOpenId(n.id);
-        toast("ذخیره و دسته‌بندی شد", undefined, true);
+        toast(t("toast.recSaved"), undefined, true);
       }
       setRecorder(null);
     },
@@ -765,7 +773,7 @@ export default function App() {
     if (gone.audioId) void deleteAudio(gone.audioId), void refreshAudioCount();
     setState((prev) => (prev ? { ...prev, notes: prev.notes.filter((n) => n.id !== gone.id) } : prev));
     setOpenId(null);
-    toast("یادداشت حذف شد", () => {
+    toast(t("app.noteDeleted"), () => {
       setState((prev) => (prev ? { ...prev, notes: [{ ...gone, audioId: null }, ...prev.notes] } : prev));
     });
   }, [openId, refreshAudioCount, toast]);
@@ -779,11 +787,11 @@ export default function App() {
       const packId = st.settings.activeModel;
       const pack = getPack(packId);
       if (!pack) return;
-      toast("دارم فایل صوتی رو گوش می‌دم…");
+      toast(t("app.transcribing"));
       try {
         const info = await getModelInfo(packId);
         if (!info.cached) {
-          toast("اول مدل صوتی رو از بخش «زبان‌ها و مدل‌ها» دانلود کن");
+          toast(t("app.downloadModelFirst"));
           return;
         }
         await engine.ensureModel(packId);
@@ -794,7 +802,7 @@ export default function App() {
         });
         const text = applyCommands(wordsToText(res.words), lang, st.settings.commands).trim();
         if (!text) {
-          toast("چیزی از این فایل صوتی شنیده نشد");
+          toast(t("app.notHeard"));
           return;
         }
         const n = newNote({
@@ -808,9 +816,9 @@ export default function App() {
         setSettingsOpen(false);
         setFresh(false);
         setOpenId(n.id);
-        toast("فایل صوتی رونویسی شد", undefined, true);
+        toast(t("toast.audioTranscribed"), undefined, true);
       } catch (err) {
-        toast("رونویسی فایل ناموفق بود: " + ((err as Error).message || ""));
+        toast(t("app.transcribeFail", { msg: (err as Error).message || "" }));
       }
     },
     [toast],
@@ -837,9 +845,10 @@ export default function App() {
       try {
         const next = parseBackup(await file.text());
         setState(next);
-        toast(`پشتیبان وارد شد (${rtlIsolate(`${fa(next.notes.length)} یادداشت`)})`);
+        const n = next.notes.length;
+        toast(n === 1 ? t("app.backupImportedOne") : t("app.backupImported", { n: num(n) }));
       } catch (err) {
-        toast((err as Error).message || "فایل پشتیبان معتبر نیست");
+        toast((err as Error).message || t("app.backupInvalid"));
       }
     },
     [toast],
@@ -851,7 +860,7 @@ export default function App() {
       prev ? { ...prev, notes: prev.notes.map((n) => (n.audioId ? { ...n, audioId: null } : n)) } : prev,
     );
     await refreshAudioCount();
-    toast("فایل‌های صوتی حذف شدند");
+    toast(t("app.audioCleared"));
   }, [refreshAudioCount, toast]);
 
   /* ---------------- نمایش ---------------- */
@@ -990,7 +999,7 @@ export default function App() {
             onDelete={(id) => void handleDeleteModel(id)}
             onActivate={(id) => {
               patchSettings({ activeModel: id });
-              toast("مدل فعال عوض شد");
+              toast(t("settings.toastActiveModel"));
             }}
             onImportModel={(f) => void handleImportModel(f)}
             onTranscribeAudio={(f) => void transcribeAudioFile(f)}
@@ -1006,7 +1015,7 @@ export default function App() {
           />
         )}
 
-        {dlModal && modalPack && (
+        {dlModal && modalPack && langReady && (
           <ModelDownloadModal
             pack={modalPack}
             dl={downloads[dlModal.packId]}
@@ -1016,7 +1025,7 @@ export default function App() {
           />
         )}
 
-        {installOpen && (
+        {installOpen && langReady && (
           <InstallGuide
             mode={installMode}
             onClose={() => setInstallOpen(false)}
@@ -1026,7 +1035,7 @@ export default function App() {
             }}
             onInstalled={() => {
               setInstallOpen(false);
-              toast("Jotty نصب شد 🎉", undefined, true);
+              toast(t("app.installed"), undefined, true);
             }}
           />
         )}
@@ -1034,7 +1043,7 @@ export default function App() {
         {banner && (
           <div
             role="alert"
-            aria-label="یادآور"
+            aria-label={t("app.bannerAria")}
             className="pop absolute inset-x-4 z-50 rounded-2xl border border-[#f8a01c]/45 bg-[#1b1b1b] p-3 shadow-2xl"
             style={{ top: "calc(var(--sat) + 12px)" }}
           >
@@ -1042,7 +1051,7 @@ export default function App() {
               <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#f8a01c] text-black">
                 <BellRing size={20} />
               </span>
-              <button type="button" onClick={bannerOpen} className="min-w-0 flex-1 text-right">
+              <button type="button" onClick={bannerOpen} className="min-w-0 flex-1 text-start">
                 <span className="block truncate text-sm font-bold">{banner.title}</span>
                 <span className="line-clamp-2 block text-xs text-white/60">{banner.body}</span>
                 <span className="mt-0.5 block text-[11px] text-[#f8a01c]">{reminderLabel(banner.reminderAt)}</span>
@@ -1050,7 +1059,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={showNextBanner}
-                aria-label="بستن اعلان"
+                aria-label={t("app.bannerClose")}
                 className="grid size-8 shrink-0 place-items-center rounded-full bg-white/10 text-white/60"
               >
                 <X size={15} />
@@ -1062,14 +1071,14 @@ export default function App() {
                 onClick={() => bannerSnooze(15)}
                 className="flex-1 rounded-full bg-white/10 py-2 text-xs font-bold text-white/85 active:scale-95"
               >
-                ۱۵ دقیقه بعد
+                {t("app.bannerSnooze")}
               </button>
               <button
                 type="button"
                 onClick={bannerDone}
                 className="flex-1 rounded-full bg-[#f8a01c] py-2 text-xs font-bold text-black active:scale-95"
               >
-                انجام شد
+                {t("app.bannerDone")}
               </button>
             </div>
           </div>
@@ -1099,12 +1108,15 @@ export default function App() {
                 }}
                 className="font-bold text-[#f8a01c]"
               >
-                برگردون
+                {t("common.undo")}
               </button>
             )}
           </div>
         )}
       </main>
+
+      {/* صفحهٔ انتخاب زبان در اولین اجرای نسخهٔ نصب‌شده — تا پایان پرواز مسکات روی همه‌چیز است */}
+      {!langReady && <LanguageOnboarding onDone={() => setLangReady(true)} />}
     </div>
   );
 }

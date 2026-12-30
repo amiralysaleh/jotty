@@ -2,8 +2,9 @@
 // مدیریت مدل‌ها: دانلود از HuggingFace با بررسی SHA-256، ذخیره در Cache Storage،
 // وارد کردن فایل محلی، حذف، و ارتباط با worker.
 
-import { formatMB, faNum } from "./format";
-import { LANG_LABELS, MODEL_CATALOG } from "./models.data";
+import { formatMB, num } from "./format";
+import { getLang, t } from "./i18n";
+import { LANG_LABELS, LANG_LABELS_EN, MODEL_CATALOG } from "./models.data";
 import type { DownloadState, ModelInfo } from "./types";
 
 export type ModelPack = typeof MODEL_CATALOG[number] & { custom?: boolean };
@@ -69,7 +70,30 @@ export function registerCustomPack(pack: ModelPack) {
 }
 
 export function langLabel(code: string): string {
+  if (getLang() === "en") return LANG_LABELS_EN[code] || LANG_LABELS[code] || code.toUpperCase();
   return LANG_LABELS[code] || code.toUpperCase();
+}
+
+/** عنوان مدل متناسب با زبان فعلی رابط */
+export function packDisplayTitle(pack: ModelPack): string {
+  if (pack.custom) {
+    if (getLang() === "en" && pack.title.startsWith("مدل محلی ")) {
+      return "Local model " + pack.title.slice("مدل محلی ".length);
+    }
+    return pack.title;
+  }
+  return getLang() === "en" ? pack.titleEn || pack.title : pack.title;
+}
+
+/** توضیح کوتاه مدل متناسب با زبان فعلی رابط */
+export function packDisplayShort(pack: ModelPack): string {
+  if (pack.custom) {
+    if (getLang() === "en" && (!pack.short || pack.short === "وارد‌شده از حافظهٔ دستگاه" || pack.short === "Imported from device storage")) {
+      return t("model.localShort");
+    }
+    return pack.short;
+  }
+  return getLang() === "en" ? pack.shortEn || "" : pack.short;
 }
 
 /* ---------- کمکی‌های کش ---------- */
@@ -122,7 +146,7 @@ export async function getModelInfo(packId: string): Promise<ModelInfo> {
 }
 
 async function storeModel(name: string, bytes: Uint8Array, meta: { source: string; plain: boolean; contentType: string }) {
-  if (!cacheAvailable()) throw new Error("Cache Storage در این مرورگر در دسترس نیست (به HTTPS یا localhost نیاز است).");
+  if (!cacheAvailable()) throw new Error(t("err.cacheUnavailable"));
   const cache = await caches.open(MODEL_CACHE);
   const blob = new Blob([bytes as unknown as BlobPart], { type: meta.contentType || "application/octet-stream" });
   const headers = {
@@ -154,9 +178,7 @@ export async function gunzipIfNeeded(buf: ArrayBuffer): Promise<ArrayBuffer> {
   const head = new Uint8Array(buf, 0, Math.min(2, buf.byteLength));
   if (buf.byteLength < 2 || head[0] !== 0x1f || head[1] !== 0x8b) return buf;
   if (typeof DecompressionStream === "undefined") {
-    throw new Error(
-      "مرورگر شما از بازکردن gzip در مرورگر (DecompressionStream) پشتیبانی نمی‌کند؛ Safari 16.4 یا جدیدتر لازم است.",
-    );
+    throw new Error(t("err.gzipUnsupported"));
   }
   const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"));
   return await new Response(stream).arrayBuffer();
@@ -164,9 +186,9 @@ export async function gunzipIfNeeded(buf: ArrayBuffer): Promise<ArrayBuffer> {
 
 export async function readModelUncompressed(packId: string): Promise<ArrayBuffer> {
   const pack = registry.get(packId);
-  if (!pack) throw new Error("بستهٔ مدل ناشناخته است.");
+  if (!pack) throw new Error(t("err.modelUnknown"));
   const buf = await readCachedBytes(pack.gzName);
-  if (!buf) throw new Error("مدل «" + pack.title + "» هنوز دانلود نشده است.");
+  if (!buf) throw new Error(t("err.modelNotDownloaded", { title: packDisplayTitle(pack) }));
   return await gunzipIfNeeded(buf);
 }
 
@@ -176,7 +198,7 @@ export type ProgressFn = (p: DownloadState) => void;
 
 export async function downloadModel(packId: string, { onProgress }: { onProgress?: ProgressFn } = {}) {
   const pack = registry.get(packId);
-  if (!pack) throw new Error("بستهٔ مدل ناشناخته است.");
+  if (!pack) throw new Error(t("err.modelUnknown"));
   let lastErr: Error | null = null;
   for (const base of MODEL_MIRRORS) {
     try {
@@ -186,7 +208,7 @@ export async function downloadModel(packId: string, { onProgress }: { onProgress
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const total = Number(res.headers.get("content-length")) || pack.size;
       const reader = res.body?.getReader();
-      if (!reader) throw new Error("خواندن پاسخ ممکن نشد");
+      if (!reader) throw new Error(t("err.readResponse"));
       const parts: Uint8Array[] = [];
       let loaded = 0;
       for (;;) {
@@ -206,13 +228,13 @@ export async function downloadModel(packId: string, { onProgress }: { onProgress
       const buf = await new Blob(parts as unknown as BlobPart[]).arrayBuffer();
       if (pack.size > 0 && Math.abs(buf.byteLength - pack.size) > 1024) {
         throw new Error(
-          `حجم فایل دریافت‌شده (${formatMB(buf.byteLength)}) با مقدار مورد انتظار (${formatMB(pack.size)}) برابر نیست`,
+          t("err.sizeMismatch", { got: formatMB(buf.byteLength), expected: formatMB(pack.size) }),
         );
       }
       onProgress?.({ phase: "verifying", loaded: pack.size, total: pack.size, percent: 1 });
       const digest = await sha256Hex(buf);
       if (pack.sha256 && digest && digest !== pack.sha256) {
-        throw new Error("بررسی سلامت فایل (SHA-256) ناموفق بود؛ دانلود ناقص یا خراب است.");
+        throw new Error(t("err.shaFailed"));
       }
       await storeModel(pack.gzName, new Uint8Array(buf), {
         source: base,
@@ -227,15 +249,15 @@ export async function downloadModel(packId: string, { onProgress }: { onProgress
     }
   }
   const detail = lastErr && lastErr.message ? ` (${lastErr.message})` : "";
-  throw new Error("دانلود مدل از همهٔ منابع ناموفق بود" + detail + " — می‌توانی فایل مدل را از دستگاه وارد کنی.");
+  throw new Error(t("err.allMirrorsFailed", { detail }));
 }
 
 /* ---------- وارد کردن فایل مدل ---------- */
 
 export async function importModelFile(packId: string, file: File, { onProgress }: { onProgress?: ProgressFn } = {}) {
   const pack = registry.get(packId);
-  if (!pack) throw new Error("بستهٔ مدل ناشناخته است.");
-  if (!file) throw new Error("فایلی انتخاب نشده است.");
+  if (!pack) throw new Error(t("err.modelUnknown"));
+  if (!file) throw new Error(t("err.noFile"));
   onProgress?.({ phase: "reading", loaded: 0, total: file.size, percent: 0 });
   const buf = await file.arrayBuffer();
   const bytes = new Uint8Array(buf);
@@ -250,9 +272,7 @@ export async function importModelFile(packId: string, file: File, { onProgress }
   }
   const magic = String.fromCharCode(...head);
   if (!magic.startsWith("TZF")) {
-    throw new Error(
-      "این فایل یک مدل معتبر TinyASR نیست (فایل‌های مدل با TZF شروع می‌شوند). فایل «.tzf.gz» یا «.tzf» مدل TinyASR را انتخاب کن.",
-    );
+    throw new Error(t("err.notTzf"));
   }
   await storeModel(pack.gzName, bytes, {
     source: "local:" + (file.name || pack.gzName),
@@ -283,8 +303,8 @@ export async function importAnyModelFile(file: File, { onProgress }: { onProgres
     gzName: `${slug}.tzf.gz`,
     size: file.size,
     sha256: "",
-    title: `مدل محلی «${file.name || slug}»`,
-    short: "وارد‌شده از حافظهٔ دستگاه",
+    title: t("model.localTitle", { name: file.name || slug }),
+    short: t("model.localShort"),
     langs: tokens,
     defaultLang: tokens[0] || "",
     custom: true,
@@ -334,22 +354,22 @@ async function loadBundledAsset(name: string, url: string, label: string): Promi
       lastErr = err instanceof Error ? err : new Error(String(err));
     }
   }
-  throw new Error("دریافت " + label + " ناموفق بود: " + (lastErr?.message || "خطای نامشخص"));
+  throw new Error(t("err.assetFail", { label, msg: lastErr?.message || t("err.unknown") }));
 }
 
 function loadVadBuffer() {
-  return loadBundledAsset("silero_vad.onnx.gz", "vendor/tinyasr/silero_vad.onnx.gz", "تشخیص فعالیت صوتی Silero VAD");
+  return loadBundledAsset("silero_vad.onnx.gz", "vendor/tinyasr/silero_vad.onnx.gz", t("err.assetVad"));
 }
 
 function loadParaBuffer() {
-  return loadBundledAsset("tinypar.tpar.gz", "vendor/tinyasr/tinypar.tpar.gz", "بخش‌بندی پاراگراف tinypar");
+  return loadBundledAsset("tinypar.tpar.gz", "vendor/tinyasr/tinypar.tpar.gz", t("err.assetPara"));
 }
 
 /* ---------- کلاس موتور ---------- */
 
 function cleanWorkerError(text: string) {
   const first = String(text || "").split("\n")[0];
-  return first.replace(/^Error:\s*/, "") || "خطای نامشخص در موتور تشخیص گفتار";
+  return first.replace(/^Error:\s*/, "") || t("err.unknownEngine");
 }
 
 interface LoadWaiter {
@@ -414,7 +434,7 @@ class TinyAsrEngine {
       this.worker = new Worker(workerUrl);
       this.worker.onmessage = (ev) => this.onMessage(ev.data);
       this.worker.onerror = (ev) => {
-        const msg = (ev && ev.message) || "خطای Web Worker موتور تشخیص گفتار";
+        const msg = (ev && ev.message) || t("err.workerInit");
         const err = new Error(msg);
         this.failPending(err);
         this.emit({ type: "engine-error", error: err.message });
@@ -423,7 +443,7 @@ class TinyAsrEngine {
         this.readyResolve = resolve;
         this.readyReject = reject;
         this.readyTimer = window.setTimeout(() => {
-          reject(new Error("راه‌اندازی موتور تشخیص گفتار بیش از حد طول کشید."));
+          reject(new Error(t("err.engineInitTimeout")));
         }, 25000);
         try {
           this.worker!.postMessage({ type: "init", vad, para }, para ? [vad, para] : [vad]);
@@ -591,7 +611,7 @@ class TinyAsrEngine {
 
   async ensureModel(packId: string, { onProgress, onStage }: { onProgress?: ProgressFn; onStage?: (stage: string) => void } = {}) {
     const pack = registry.get(packId);
-    if (!pack) throw new Error("بستهٔ مدل ناشناخته: " + packId);
+    if (!pack) throw new Error(t("err.modelUnknownId", { id: packId }));
     await this.init();
     if (this.loadedFiles.has(pack.file)) return;
     if (this.loadPromises.has(pack.file)) return this.loadPromises.get(pack.file);
@@ -682,7 +702,7 @@ class TinyAsrEngine {
     { beam = undefined, onPiece = null }: { beam?: number; onPiece?: ((piece: any) => void) | null } = {},
   ) {
     return new Promise<{ words: any[]; lang: string; rtf: number; elapsed: number; totalSec: number }>((resolve, reject) => {
-      if (!this.worker) return reject(new Error("موتور آماده نیست."));
+      if (!this.worker) return reject(new Error(t("err.engineNotReady")));
       this.fileWaiter = { words: [], onPiece, resolve, reject };
       const msg: Record<string, unknown> = { type: "file", file, lang, x: pcm };
       if (typeof beam === "number") msg.beam = beam;
@@ -704,21 +724,25 @@ export function progressLabel(p: DownloadState | undefined) {
   if (!p) return "";
   switch (p.phase) {
     case "connecting":
-      return "در حال اتصال به منبع دانلود…";
+      return t("prog.connecting");
     case "downloading":
-      return `${formatMB(p.loaded)} از ${formatMB(p.total)} — ${faNum(Math.round((p.percent || 0) * 100))}٪`;
+      return t("prog.downloading", {
+        loaded: formatMB(p.loaded),
+        total: formatMB(p.total),
+        percent: num(Math.round((p.percent || 0) * 100)),
+      });
     case "verifying":
-      return "بررسی سلامت فایل…";
+      return t("prog.verifying");
     case "reading":
-      return "خواندن فایل…";
+      return t("prog.reading");
     case "storing":
-      return "ذخیره در حافظهٔ دستگاه…";
+      return t("prog.storing");
     case "loading":
-      return "آماده‌سازی موتور…";
+      return t("prog.loading");
     case "done":
-      return "دانلود کامل شد";
+      return t("prog.done");
     case "error":
-      return p.error || "دانلود ناموفق بود";
+      return p.error || t("prog.error");
     default:
       return "";
   }

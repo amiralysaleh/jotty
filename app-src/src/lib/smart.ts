@@ -2,6 +2,8 @@
 // خطوطی مثل «یادآوری فردا ساعت ۹ جلسه»، «تسک: خرید نان»، «- [ ] پرداخت قبض» را
 // به پیشنهاد یادآور/تسک با تاریخ و ساعت استخراج‌شده تبدیل می‌کند.
 
+import { t } from "./i18n";
+
 function startOfDay(d: Date) {
   const x = new Date(d);
   x.setHours(0, 0, 0, 0);
@@ -339,7 +341,7 @@ export function extractSuggestions(text: string, now = new Date()): SmartSuggest
         .replace(/^[\s،,.:;؛\-–—]+/, "")
         .replace(/[\s،,.:;؛\-–—]+$/, "")
         .trim();
-      if (!title) title = remOrig.trim() || (kind === "reminder" ? "یادآور" : "تسک");
+      if (!title) title = remOrig.trim() || (kind === "reminder" ? t("smart.fallbackReminder") : t("smart.fallbackTask"));
 
       const key = kind + "|" + title + "|" + (dueAt || "");
       if (seen.has(key)) continue;

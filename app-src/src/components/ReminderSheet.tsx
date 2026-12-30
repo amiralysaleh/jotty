@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import Sheet from "./Sheet";
-import { PAST_REMINDER_ERROR, atTime, reminderLabel, toLocalInput } from "../lib/format";
+import { atTime, pastReminderError, reminderLabel, toLocalInput } from "../lib/format";
+import { t } from "../lib/i18n";
 import { firstReminderSuggestion } from "../lib/smart";
 
 interface Props {
@@ -19,43 +20,43 @@ export default function ReminderSheet({ body = "", initialAt, onSave, onClose }:
   const [value, setValue] = useState(() => toLocalInput(initialAt || suggestion?.dueAt || now + 3600000));
   const parsed = new Date(value).getTime();
   const isPast = Number.isFinite(parsed) && parsed < now;
-  const [error, setError] = useState(() => (initialAt && initialAt < now ? PAST_REMINDER_ERROR : ""));
+  const [error, setError] = useState(() => (initialAt && initialAt < now ? pastReminderError() : ""));
 
   const changeValue = (v: string) => {
     setValue(v);
-    const t = new Date(v).getTime();
-    if (!v || !Number.isFinite(t)) setError("زمان یادآور را مشخص کن");
-    else if (t < Date.now()) setError(PAST_REMINDER_ERROR);
+    const ts = new Date(v).getTime();
+    if (!v || !Number.isFinite(ts)) setError(t("err.chooseReminderTime"));
+    else if (ts < Date.now()) setError(pastReminderError());
     else setError("");
   };
 
   const apply = () => {
-    const t = new Date(value).getTime();
-    if (!value || !Number.isFinite(t)) {
-      setError("زمان یادآور را مشخص کن");
+    const ts = new Date(value).getTime();
+    if (!value || !Number.isFinite(ts)) {
+      setError(t("err.chooseReminderTime"));
       return;
     }
-    if (t < Date.now()) {
-      setError(PAST_REMINDER_ERROR);
+    if (ts < Date.now()) {
+      setError(pastReminderError());
       return;
     }
-    onSave(t);
+    onSave(ts);
     onClose();
   };
 
   const quick = (ts: number) => changeValue(toLocalInput(ts));
 
   return (
-    <Sheet label="یادآور" onClose={onClose}>
+    <Sheet label={t("reminderSheet.label")} onClose={onClose}>
       <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-white/15" />
-      <h2 className="text-lg font-extrabold text-white">یادآور</h2>
+      <h2 className="text-lg font-extrabold text-white">{t("reminderSheet.title")}</h2>
       <p className="mt-1 text-xs leading-5 text-white/65">
-        وقتش رو انتخاب کن یا فایل تقویم (<bdi dir="ltr">.ics</bdi>) رو به تقویم گوشی اضافه کن.
+        {t("reminderSheet.desc")}
       </p>
 
       <input
         type="datetime-local"
-        aria-label="تاریخ و ساعت یادآور"
+        aria-label={t("reminderSheet.aria")}
         value={value}
         min={toLocalInput(now)}
         onChange={(e) => changeValue(e.target.value)}
@@ -65,7 +66,7 @@ export default function ReminderSheet({ body = "", initialAt, onSave, onClose }:
 
       {(error || isPast) && (
         <p data-error="past-reminder" role="alert" className="mt-2 text-xs font-medium leading-5 text-[#ff8a8f]">
-          {error || PAST_REMINDER_ERROR}
+          {error || pastReminderError()}
         </p>
       )}
 
@@ -75,21 +76,21 @@ export default function ReminderSheet({ body = "", initialAt, onSave, onClose }:
           onClick={() => quick(now + 3600000)}
           className="shrink-0 rounded-full border border-white/20 bg-white/[0.06] px-3 py-1.5 text-xs text-white/85 active:scale-95"
         >
-          ۱ ساعت دیگر
+          {t("reminderSheet.quick1h")}
         </button>
         <button
           type="button"
           onClick={() => quick(tonight)}
           className="shrink-0 rounded-full border border-white/20 bg-white/[0.06] px-3 py-1.5 text-xs text-white/85 active:scale-95"
         >
-          امشب ۲۱:۰۰
+          {t("reminderSheet.quickTonight")}
         </button>
         <button
           type="button"
           onClick={() => quick(tomorrow)}
           className="shrink-0 rounded-full border border-white/20 bg-white/[0.06] px-3 py-1.5 text-xs text-white/85 active:scale-95"
         >
-          فردا ۹:۰۰
+          {t("reminderSheet.quickTomorrow")}
         </button>
       </div>
 
@@ -97,11 +98,13 @@ export default function ReminderSheet({ body = "", initialAt, onSave, onClose }:
         <button
           type="button"
           onClick={() => quick(suggestion.dueAt!)}
-          className="mt-3 flex w-full items-center justify-between gap-2 rounded-2xl bg-[#f8a01c]/15 px-4 py-3 text-right text-xs text-[#ffd79a]"
+          className="mt-3 flex w-full items-center justify-between gap-2 rounded-2xl bg-[#f8a01c]/15 px-4 py-3 text-start text-xs text-[#ffd79a]"
         >
           <span className="min-w-0">
-            <span className="block text-white/65">پیشنهاد از متن یادداشت</span>
-            <span className="block truncate font-bold">{suggestion.title}</span>
+            <span className="block text-white/65">{t("reminderSheet.suggestLabel")}</span>
+            <span dir="auto" className="block truncate font-bold">
+              {suggestion.title}
+            </span>
           </span>
           <span className="shrink-0 rounded-full bg-[#f8a01c] px-3 py-1.5 font-bold text-black">
             {reminderLabel(suggestion.dueAt)}
@@ -119,7 +122,7 @@ export default function ReminderSheet({ body = "", initialAt, onSave, onClose }:
             }}
             className="rounded-full bg-white/10 px-4 py-3 text-sm font-bold text-white/80 active:scale-95"
           >
-            حذف یادآور
+            {t("reminderSheet.remove")}
           </button>
         )}
         <button
@@ -129,7 +132,7 @@ export default function ReminderSheet({ body = "", initialAt, onSave, onClose }:
           disabled={isPast || !value}
           className="flex-1 rounded-full bg-[#f8a01c] py-3 font-bold text-black active:scale-95 disabled:opacity-50"
         >
-          ذخیره یادآور
+          {t("reminderSheet.save")}
         </button>
       </div>
     </Sheet>

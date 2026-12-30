@@ -2,6 +2,7 @@
 
 import { engine, getModelInfo, getPack } from "./tinyasr";
 import { MicRecorder, concatFloat32 } from "./recorder";
+import { t } from "./i18n";
 import type { DownloadState } from "./types";
 
 export interface AsrWord {
@@ -120,7 +121,7 @@ export class DictationController {
     const onError = opts.onError || (() => {});
     if (this.isBusy) return { ok: false, reason: "busy" };
     if (!pack) {
-      onError("بستهٔ مدل انتخاب‌شده معتبر نیست.");
+      onError(t("err.badPack"));
       return { ok: false, reason: "bad-pack" };
     }
     this.listeners = { onState, onPartial, onLevel, onError };
@@ -267,7 +268,7 @@ export class DictationController {
     } = {},
   ) {
     const pack = getPack(packId);
-    if (!pack) throw new Error("بستهٔ مدل نامعتبر است.");
+    if (!pack) throw new Error(t("err.badPackShort"));
     const copy = pcm.slice();
     const acc: AsrWord[] = [];
     let lastPreview = "";

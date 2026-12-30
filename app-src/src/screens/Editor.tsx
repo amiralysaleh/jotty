@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Archive,
   ArchiveRestore,
+  ArrowLeft,
   ArrowRight,
   Bell,
   Check,
@@ -20,10 +21,11 @@ import {
 } from "lucide-react";
 import CategoryIcon from "../components/CategoryIcon";
 import ReminderSheet from "../components/ReminderSheet";
-import { CATEGORIES, COLORS, autoTitle, clock, fa, flip, lines, reminderLabel, when, words } from "../lib/format";
+import { CATEGORY_KEYS, COLORS, autoTitle, categoryLabel, clock, flip, lines, num, reminderLabel, when, words } from "../lib/format";
+import { t, useI18n, type I18nKey } from "../lib/i18n";
 import { downloadIcs } from "../lib/ics";
 import { getAudio } from "../lib/store";
-import type { Category, ColorKey, Note } from "../lib/types";
+import type { ColorKey, Note } from "../lib/types";
 
 interface Props {
   note: Note;
@@ -35,11 +37,11 @@ interface Props {
   toast: (m: string) => void;
 }
 
-const TEXT_SIZES = [
-  { px: 15, label: "کوچک" },
-  { px: 18, label: "متوسط" },
-  { px: 22, label: "بزرگ" },
-  { px: 26, label: "خیلی بزرگ" },
+const TEXT_SIZES: { px: number; labelKey: I18nKey }[] = [
+  { px: 15, labelKey: "editor.fontSmall" },
+  { px: 18, labelKey: "editor.fontMedium" },
+  { px: 22, labelKey: "editor.fontLarge" },
+  { px: 26, labelKey: "editor.fontXLarge" },
 ];
 const FONT_SIZE_KEY = "jotty:editor:font-size";
 
@@ -111,6 +113,7 @@ function useAudioPlayer(audioId: string | null) {
 }
 
 export default function Editor({ note, startEditing, onBack, onUpdate, onDelete, onDictate, toast }: Props) {
+  const { dir } = useI18n();
   const [editing, setEditing] = useState(startEditing);
   const [marking, setMarking] = useState(false);
   const [size, setSize] = useState(readFontSizeIndex);
@@ -119,6 +122,8 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
   const audio = useAudioPlayer(note.audioId);
   const currentSize = TEXT_SIZES[size] || TEXT_SIZES[1];
   const sizePx = currentSize.px;
+  const sizeLabel = t(currentSize.labelKey);
+  const BackIcon = dir === "rtl" ? ArrowRight : ArrowLeft;
 
   useEffect(() => {
     try {
@@ -132,28 +137,28 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
     const next = (size + 1) % TEXT_SIZES.length;
     setSize(next);
     const s = TEXT_SIZES[next];
-    toast(`اندازه متن: ${s.label} (${fa(s.px)}px)`);
-  }; 
+    toast(t("toast.textSize", { label: t(s.labelKey), px: num(s.px) }));
+  };
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(`${note.title}\n${note.body}`);
-      toast("متن کپی شد");
+      toast(t("toast.copyDone"));
     } catch {
-      toast("مرورگر اجازهٔ کپی نداد");
+      toast(t("toast.copyDenied"));
     }
   };
 
   const share = async () => {
     if (!navigator.share) return copy();
     try {
-      await navigator.share({ title: note.title || "یادداشت Jotty", text: note.body });
+      await navigator.share({ title: note.title || t("note.shareTitle"), text: note.body });
     } catch {
       /* cancelled */
     }
   };
 
-  const reminderTitle = note.title.trim() || autoTitle(note.body) || "یادآور";
+  const reminderTitle = note.title.trim() || autoTitle(note.body) || t("reminder.default");
 
   return (
     <div className="slide absolute inset-0 z-10 flex flex-col overflow-hidden text-[#1c1a12]" style={{ background: tone.paper }}>
@@ -169,14 +174,14 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
           paddingRight: "calc(1rem + var(--sar))",
         }}
       >
-        <button onClick={onBack} className="btn-round bg-black/5" aria-label="بازگشت">
-          <ArrowRight size={20} />
+        <button onClick={onBack} className="btn-round bg-black/5" aria-label={t("editor.back")}>
+          <BackIcon size={20} />
         </button>
         <div className="flex-1" />
         <button
           onClick={() => onUpdate({ favorite: !note.favorite })}
           className="btn-round bg-black/5"
-          aria-label="مهم"
+          aria-label={t("editor.favorite")}
           aria-pressed={note.favorite}
         >
           <Heart size={19} fill={note.favorite ? "#f8a01c" : "none"} color={note.favorite ? "#f8a01c" : "currentColor"} />
@@ -189,32 +194,33 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
             if (willArchive) {
               toast(
                 openItems > 0
-                  ? `بایگانی شد (${fa(openItems)} کار باز از «کارها» کم شد)`
-                  : "بایگانی شد",
+                  ? t("toast.archivedN", { n: num(openItems) })
+                  : t("toast.archived"),
               );
             } else {
               toast(
                 openItems > 0
-                  ? `از بایگانی خارج شد (${fa(openItems)} کار باز به «کارها» اضافه شد)`
-                  : "از بایگانی خارج شد",
+                  ? t("toast.unarchivedN", { n: num(openItems) })
+                  : t("toast.unarchived"),
               );
             }
           }}
           className="btn-round bg-black/5"
-          aria-label={note.archived ? "خروج از بایگانی" : "بایگانی"}
+          aria-label={note.archived ? t("editor.unarchive") : t("editor.archive")}
         >
           {note.archived ? <ArchiveRestore size={19} /> : <Archive size={19} />}
         </button>
-        <button onClick={onDelete} className="btn-round bg-black/5" aria-label="حذف">
+        <button onClick={onDelete} className="btn-round bg-black/5" aria-label={t("editor.delete")}>
           <Trash2 size={19} />
         </button>
-        <button onClick={share} className="btn-round bg-black/5" aria-label="اشتراک‌گذاری">
+        <button onClick={share} className="btn-round bg-black/5" aria-label={t("editor.share")}>
           <Share size={19} />
         </button>
       </div>
 
       <div
-        data-scroll="editor" className="no-scrollbar scroll-y scroll-fill relative z-0 pt-4 pb-6"
+        data-scroll="editor"
+        className="no-scrollbar scroll-y scroll-fill relative z-0 pt-4 pb-6"
         style={{
           paddingLeft: "calc(1.5rem + var(--sal))",
           paddingRight: "calc(1.5rem + var(--sar))",
@@ -227,22 +233,26 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
             <CategoryIcon category={note.category} />
           </span>
           <span>
-            {when(note.createdAt)} · {`${fa(words(note.body))} کلمه`}
-            {note.duration > 0 && ` · ${clock(note.duration)} صدا`}
+            {when(note.createdAt)} ·{" "}
+            {words(note.body) === 1
+              ? t("editor.wordsOne")
+              : t("editor.words", { n: num(words(note.body)) })}
+            {note.duration > 0 && ` · ${t("editor.audioSuffix", { time: clock(note.duration) })}`}
           </span>
         </div>
 
         <textarea
           value={note.title}
           onChange={(e) => onUpdate({ title: e.target.value })}
+          dir="auto"
           rows={1}
-          placeholder="عنوان"
-          aria-label="عنوان"
+          placeholder={t("editor.titlePlaceholder")}
+          aria-label={t("editor.titleAria")}
           className="font-display field-sizing-content mt-4 w-full scroll-mt-4 resize-none bg-transparent text-[42px] leading-[1.3] outline-none placeholder:text-black/25"
         />
 
         <div className="no-scrollbar scroll-x mb-4 flex gap-2">
-          {(Object.entries(CATEGORIES) as [Category, string][]).map(([k, label]) => (
+          {CATEGORY_KEYS.map((k) => (
             <button
               key={k}
               onClick={() => onUpdate({ category: k })}
@@ -251,7 +261,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
                 note.category === k ? "border-black bg-black text-white" : "border-black/20"
               }`}
             >
-              {label}
+              {categoryLabel(k)}
             </button>
           ))}
         </div>
@@ -262,7 +272,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
               <button
                 onClick={() => setReminderOpen(true)}
                 className="flex items-center gap-1.5 px-2 py-1 font-bold"
-                aria-label="ویرایش یادآور"
+                aria-label={t("editor.reminderEditAria")}
               >
                 <Bell size={13} />
                 {reminderLabel(note.reminderAt)}
@@ -272,14 +282,14 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
                   downloadIcs(note.id, reminderTitle, note.body.slice(0, 400), note.reminderAt!)
                 }
                 className="flex items-center gap-1 rounded-full bg-[#f8a01c] px-2.5 py-1 font-bold text-black active:scale-95"
-                aria-label="دانلود فایل تقویم ics"
+                aria-label={t("editor.icsAria")}
               >
                 <Download size={12} />
                 <bdi dir="ltr">ics</bdi>
               </button>
               <button
                 onClick={() => onUpdate({ reminderAt: null })}
-                aria-label="حذف یادآور"
+                aria-label={t("editor.reminderRemoveAria")}
                 className="grid size-6 place-items-center rounded-full bg-black/10"
               >
                 <X size={12} />
@@ -291,7 +301,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
               className="inline-flex items-center gap-1.5 rounded-full bg-black/8 px-3 py-1.5 text-xs"
             >
               <Bell size={13} />
-              یادآور
+              {t("editor.reminder")}
             </button>
           )}
 
@@ -299,10 +309,10 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
             <button
               onClick={audio.toggle}
               className="inline-flex items-center gap-1.5 rounded-full bg-black/8 px-3 py-1.5 text-xs"
-              aria-label={audio.playing ? "توقف صدا" : "پخش صدای ضبط"}
+              aria-label={audio.playing ? t("editor.audioStop") : t("editor.audioPlay")}
             >
               {audio.playing ? <Pause size={13} /> : <Play size={13} />}
-              {audio.playing ? "توقف صدا" : "پخش صدا"}
+              {audio.playing ? t("editor.audioPlaying") : t("editor.audioPlay")}
             </button>
           )}
         </div>
@@ -313,8 +323,8 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
             dir="auto"
             value={note.body}
             onChange={(e) => onUpdate({ body: e.target.value })}
-            placeholder="بنویس یا دکمهٔ میکروفون رو بزن…"
-            aria-label="متن یادداشت"
+            placeholder={t("editor.bodyPlaceholder")}
+            aria-label={t("editor.bodyAria")}
             data-note-body
             data-font-size={sizePx}
             style={{ fontSize: sizePx }}
@@ -329,7 +339,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
                   <button
                     onClick={() => onUpdate({ done: flip(note.done, item) })}
                     aria-pressed={done}
-                    className="flex w-full items-center gap-3 rounded-full bg-black/5 px-4 py-3 text-right"
+                    className="flex w-full items-center gap-3 rounded-full bg-black/5 px-4 py-3 text-start"
                   >
                     <span
                       className={`grid size-6 shrink-0 place-items-center rounded-full border-2 border-black/60 ${
@@ -338,7 +348,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
                     >
                       {done && <Check size={14} strokeWidth={3} />}
                     </span>
-                    <span className={done ? "line-through opacity-40" : ""}>{item}</span>
+                    <span dir="auto" className={done ? "line-through opacity-40" : ""}>{item}</span>
                   </button>
                 </li>
               );
@@ -370,11 +380,11 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
                 })}
               </p>
             ))}
-            {!note.body && <p className="text-black/35">هنوز متنی نیست.</p>}
+            {!note.body && <p className="text-black/35">{t("editor.noText")}</p>}
           </div>
         )}
         {marking && !editing && !note.isList && (
-          <p className="mt-4 text-xs text-black/50">روی هر جمله بزن تا هایلایت بشه.</p>
+          <p className="mt-4 text-xs text-black/50">{t("editor.markHint")}</p>
         )}
       </div>
 
@@ -390,14 +400,14 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
             onClick={cycleSize}
             data-action="font-size"
             className="flex h-11 shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-3 font-bold transition active:scale-90"
-            aria-label={`اندازه متن: ${currentSize.label} (${fa(sizePx)}px)`}
-            title={`اندازه متن: ${currentSize.label} (${fa(sizePx)}px)`}
+            aria-label={t("editor.fontSizeAria", { label: sizeLabel, px: num(sizePx) })}
+            title={t("editor.fontSizeAria", { label: sizeLabel, px: num(sizePx) })}
           >
             <span dir="ltr" className="text-sm font-bold">
               Aa
             </span>
             <span data-font-size-label className="whitespace-nowrap text-[10px] font-medium text-white/75">
-              {currentSize.label} · <bdi dir="ltr">{fa(sizePx)}px</bdi>
+              {sizeLabel} · <bdi dir="ltr">{num(sizePx)}px</bdi>
             </span>
           </button>
           <button
@@ -406,7 +416,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
               setMarking(false);
             }}
             className={`btn-round ${editing ? "bg-white text-black" : "bg-white/10"}`}
-            aria-label={editing ? "پایان ویرایش" : "ویرایش متن"}
+            aria-label={editing ? t("editor.finishEdit") : t("editor.editText")}
           >
             {editing ? <Check size={20} /> : <PenLine size={19} />}
           </button>
@@ -417,7 +427,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
               if (note.isList) onUpdate({ isList: false });
             }}
             className={`btn-round ${marking ? "bg-[#FFD23F] text-black" : "bg-white/10"}`}
-            aria-label="هایلایت"
+            aria-label={t("editor.highlight")}
             aria-pressed={marking}
           >
             <Highlighter size={19} />
@@ -437,24 +447,24 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
               if (willBeList) {
                 toast(
                   openAfter > 0
-                    ? `به چک‌لیست تبدیل شد (${fa(openAfter)} کار باز اضافه شد)`
-                    : "به چک‌لیست تبدیل شد",
+                    ? t("toast.convertedListN", { n: num(openAfter) })
+                    : t("toast.convertedList"),
                 );
               } else {
                 toast(
                   openBefore > 0
-                    ? `به یادداشت متنی تبدیل شد (${fa(openBefore)} کار باز از «کارها» کم شد)`
-                    : "به یادداشت متنی تبدیل شد",
+                    ? t("toast.convertedTextN", { n: num(openBefore) })
+                    : t("toast.convertedText"),
                 );
               }
             }}
             className={`btn-round ${note.isList ? "bg-white text-black" : "bg-white/10"}`}
-            aria-label="تبدیل به لیست کارها"
+            aria-label={t("editor.asList")}
             aria-pressed={note.isList}
           >
             <ListChecks size={20} />
           </button>
-          <button onClick={copy} className="btn-round bg-white/10" aria-label="کپی متن">
+          <button onClick={copy} className="btn-round bg-white/10" aria-label={t("editor.copy")}>
             <Copy size={19} />
           </button>
         </div>
@@ -464,7 +474,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
               <button
                 key={c}
                 onClick={() => onUpdate({ color: c })}
-                aria-label={`رنگ ${COLORS[c].name}`}
+                aria-label={t("editor.colorAria", { name: t(`color.${c}` as I18nKey) })}
                 aria-pressed={note.color === c}
                 className={`size-6 rounded-full ${
                   note.color === c ? "ring-2 ring-white ring-offset-2 ring-offset-black" : ""
@@ -481,7 +491,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
             className="flex shrink-0 items-center gap-2 rounded-full bg-[#f8a01c] px-5 py-3 text-sm font-bold text-black active:scale-95"
           >
             <Mic size={20} />
-            ادامه بده
+            {t("editor.continue")}
           </button>
         </div>
       </div>
@@ -493,7 +503,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
           initialAt={note.reminderAt}
           onSave={(ts) => {
             onUpdate({ reminderAt: ts });
-            if (ts) toast("یادآور ثبت شد");
+            if (ts) toast(t("toast.reminderSet"));
           }}
           onClose={() => setReminderOpen(false)}
         />

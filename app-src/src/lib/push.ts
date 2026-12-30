@@ -8,6 +8,7 @@
 
 import { detectDevice, isStandalone } from "./install";
 import { autoTitle, lines } from "./format";
+import { t } from "./i18n";
 import type { Note } from "./types";
 
 /** آدرس عمومی Worker (Cloudflare Workers) — بدون هیچ سکرتی */
@@ -230,8 +231,8 @@ export function remindersFromNotes(notes: Note[], notifiedKeys?: Set<string>): P
     if (notifiedKeys && notifiedKeys.has(`${n.id}:${n.reminderAt}`)) continue;
     out.push({
       id: `note:${n.id}`,
-      title: n.title.trim() || autoTitle(n.body) || "یادآور",
-      body: lines(n.body).join(" ") || "یادآور Jotty",
+      title: n.title.trim() || autoTitle(n.body) || t("reminder.default"),
+      body: lines(n.body).join(" ") || t("app.reminderDefaultBody"),
       dueAt: n.reminderAt,
       noteId: n.id,
     });

@@ -1,5 +1,6 @@
 import { Bell, ListChecks, StickyNote } from "lucide-react";
-import { fa } from "../lib/format";
+import { num } from "../lib/format";
+import { t, useI18n, type I18nKey } from "../lib/i18n";
 
 export type Tab = "notes" | "todo" | "reminders";
 
@@ -10,23 +11,25 @@ interface Props {
   reminderBadge?: number;
 }
 
-const ITEMS: { id: Tab; label: string; icon: typeof StickyNote }[] = [
-  { id: "notes", label: "یادداشت‌ها", icon: StickyNote },
-  { id: "todo", label: "کارها", icon: ListChecks },
-  { id: "reminders", label: "یادآورها", icon: Bell },
+const ITEMS: { id: Tab; labelKey: I18nKey; icon: typeof StickyNote }[] = [
+  { id: "notes", labelKey: "tab.notes", icon: StickyNote },
+  { id: "todo", labelKey: "tab.todo", icon: ListChecks },
+  { id: "reminders", labelKey: "tab.reminders", icon: Bell },
 ];
 
 export default function TabBar({ tab, onChange, taskBadge = 0, reminderBadge = 0 }: Props) {
+  useI18n();
   return (
     <nav
-      aria-label="بخش‌های Jotty"
+      aria-label={t("tab.aria")}
       data-tabbar="true"
       className="tabbar relative z-30 flex flex-none items-stretch justify-around border-t border-white/10 bg-[#0d0d0d]"
       style={{ paddingBottom: "var(--sab)" }}
     >
-      {ITEMS.map(({ id, label, icon: Icon }) => {
+      {ITEMS.map(({ id, labelKey, icon: Icon }) => {
         const active = tab === id;
         const badge = id === "todo" ? taskBadge : id === "reminders" ? reminderBadge : 0;
+        const label = t(labelKey);
         return (
           <button
             key={id}
@@ -44,10 +47,10 @@ export default function TabBar({ tab, onChange, taskBadge = 0, reminderBadge = 0
               {badge > 0 && (
                 <span
                   data-badge={id}
-                  aria-label={`${fa(badge)} مورد`}
-                  className="absolute -top-1.5 -right-3 min-w-4 rounded-full bg-[#f8a01c] px-1 text-center text-[10px] font-bold leading-4 text-black"
+                  aria-label={t("tab.badge", { n: num(badge) })}
+                  className="absolute -top-1.5 -end-3 min-w-4 rounded-full bg-[#f8a01c] px-1 text-center text-[10px] font-bold leading-4 text-black"
                 >
-                  {fa(badge)}
+                  {num(badge)}
                 </span>
               )}
             </span>

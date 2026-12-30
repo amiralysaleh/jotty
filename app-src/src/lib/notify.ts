@@ -2,6 +2,7 @@
 // و نگه‌دانی شناسهٔ یادآورهای اعلان‌شده تا اعلان تکراری نیاید.
 
 import { detectDevice, isStandalone } from "./install";
+import { getLang, t } from "./i18n";
 
 export type NotifyPermission = "granted" | "denied" | "default" | "unsupported";
 
@@ -31,13 +32,13 @@ export async function requestNotifyPermission(): Promise<NotifyPermission> {
 export function notifyPermissionLabel(p: NotifyPermission): string {
   switch (p) {
     case "granted":
-      return "مجاز";
+      return t("notify.granted");
     case "denied":
-      return "مسدود";
+      return t("notify.denied");
     case "default":
-      return "درخواست‌نشده";
+      return t("notify.default");
     default:
-      return "پشتیبانی‌نشده";
+      return t("notify.unsupported");
   }
 }
 
@@ -64,8 +65,8 @@ export async function showSystemNotification(
     icon: assetUrl("./icons/icon-192.png"),
     badge: assetUrl("./icons/favicon-32.png"),
     tag: opts.tag || "jotty",
-    dir: "rtl",
-    lang: "fa",
+    dir: getLang() === "fa" ? "rtl" : "ltr",
+    lang: getLang(),
     data: { noteId: opts.noteId || null, url: opts.noteId ? "./?open=" + encodeURIComponent(opts.noteId) : "./" },
   };
   try {
@@ -97,7 +98,7 @@ export async function showSystemNotification(
 }
 
 export async function sendTestNotification(): Promise<boolean> {
-  return showSystemNotification("Jotty", "این یک اعلان آزمایشی است — اعلان‌های Jotty درست کار می‌کنند.", {
+  return showSystemNotification("Jotty", t("notify.testBody"), {
     tag: "jotty-test",
   });
 }

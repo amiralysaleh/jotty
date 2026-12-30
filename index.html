@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" data-lang="fa">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#000000" />
     <meta name="color-scheme" content="dark" />
-    <meta name="description" content="Jotty — یادداشت صوتی، چک‌لیست و یادآور، کاملاً آفلاین روی دستگاه خودت" />
+    <meta name="description" content="Jotty — voice notes, checklists and reminders, fully offline on your device" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="application-name" content="Jotty" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -16,8 +16,18 @@
     <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon-180.png" />
     <link rel="manifest" href="./manifest.json" />
     <title>Jotty</title>
-    <script type="module" crossorigin src="./assets/index-Bw18CuCl.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-ubjeNah4.css">
+    <script>
+      // پیش از اولین رنگ‌آمیزی: زبان ذخیره‌شده را روی سند اعمال کن تا پرش RTL/LTR نداشته باشیم
+      try {
+        var saved = localStorage.getItem("jotty-lang");
+        var lang = saved === "en" ? "en" : "fa";
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
+        document.documentElement.dataset.lang = lang;
+      } catch (e) {}
+    </script>
+    <script type="module" crossorigin src="./assets/index-D6AhyFDq.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Dt053hWK.css">
   </head>
   <body>
     <div id="root"></div>

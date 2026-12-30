@@ -1,6 +1,8 @@
 // ضبط میکروفون با نرخ نمونه‌برداری ۱۶ کیلوهرتز مونو و رمزگشایی فایل‌های صوتی
 // (AudioWorklet با بازنمونه‌برداری خطی؛ برای مرورگرهای قدیمی‌تر ScriptProcessor جایگزین می‌شود)
 
+import { t } from "./i18n";
+
 const WORKLET_CODE = `
 class Pcm16kProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -85,15 +87,15 @@ class StreamResampler {
 function micErrorMessage(err: unknown) {
   const name = err && typeof err === "object" && "name" in err ? String((err as { name: string }).name) : "";
   if (name === "NotAllowedError" || name === "SecurityError") {
-    return "دسترسی به میکروفون داده نشد. در تنظیمات مرورگر یا گوشی اجازهٔ میکروفون را برای این برنامه فعال کن.";
+    return t("mic.denied");
   }
   if (name === "NotFoundError" || name === "OverconstrainedError") {
-    return "میکروفونی روی این دستگاه پیدا نشد.";
+    return t("mic.notFound");
   }
   if (name === "NotReadableError" || name === "AbortError") {
-    return "میکروفون در دسترس نیست؛ ممکن است برنامهٔ دیگری از آن استفاده کند.";
+    return t("mic.notReadable");
   }
-  return "خطای میکروفون: " + ((err as { message?: string })?.message || "نامشخص");
+  return t("mic.error", { msg: (err as { message?: string })?.message || t("mic.unknown") });
 }
 
 export interface MicOptions {
@@ -334,7 +336,7 @@ export async function decodeAudioFile(file: Blob): Promise<{ pcm: Float32Array; 
   try {
     decoded = await tmp.decodeAudioData(arrayBuf);
   } catch {
-    throw new Error("رمزگشایی فایل صوتی ناموفق بود؛ فرمت آن پشتیبانی نمی‌شود یا فایل خراب است.");
+    throw new Error(t("err.decodeAudio"));
   } finally {
     try {
       void tmp.close();
@@ -343,7 +345,7 @@ export async function decodeAudioFile(file: Blob): Promise<{ pcm: Float32Array; 
     }
   }
   if (decoded.duration > MAX_FILE_SECONDS) {
-    throw new Error("فایل بیش از حد طولانی است (حداکثر ۴۵ دقیقه).");
+    throw new Error(t("err.audioTooLong"));
   }
   const length = Math.max(1, Math.ceil(decoded.duration * 16000));
   const OAC = window.OfflineAudioContext || (window as unknown as { webkitOfflineAudioContext: typeof OfflineAudioContext }).webkitOfflineAudioContext;

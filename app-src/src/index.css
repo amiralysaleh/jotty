@@ -13,6 +13,13 @@
   --font-display: "Lalezar", "Vazirmatn Variable", sans-serif;
 }
 
+/* در رابط انگلیسی: فونت sans تمیز و خوانای سیستم، بدون اجبار Lalezar روی حروف لاتین.
+   Vazirmatn فقط به‌عنوان آخرین فالبک بسته‌بندی‌شده می‌آید (برای محیط‌هایی که فونت سیستمی ندارند). */
+html[lang="en"] {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Vazirmatn Variable", sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Vazirmatn Variable", sans-serif;
+}
+
 /* ---------- قفل اسکرول سطح سند (App Shell) ----------
    سند هرگز اسکرول/کش نمی‌شود؛ فقط ظرف‌های داخلی (لیست‌ها، ویرایشگر، شیت‌ها) اسکرول می‌شوند.
    body با position: fixed جلوی کش شدن صفحه در iOS Safari/PWA را می‌گیرد. */
@@ -205,6 +212,89 @@ button:disabled {
 }
 .slide {
   animation: slide 0.3s ease-out backwards;
+}
+/* در چیدمان چپ‌به‌راست، ورود ویرایشگر از سمت مقابل (آینه‌ای) انجام می‌شود */
+html[dir="ltr"] .slide {
+  animation-name: slide-ltr;
+}
+@keyframes slide-ltr {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+}
+
+/* ---------- صفحهٔ انتخاب زبان: هاله، شناوری و فرود مسکات ---------- */
+@keyframes onb-float {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-10px) scale(1.025);
+  }
+}
+.onb-float {
+  animation: onb-float 3.2s ease-in-out infinite;
+}
+@keyframes onb-halo {
+  from {
+    opacity: 0.55;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 0.95;
+    transform: scale(1.08);
+  }
+}
+.onb-halo {
+  animation: onb-halo 4s ease-in-out infinite alternate;
+}
+@keyframes onb-bg-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes onb-content-out {
+  to {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes mascot-landing {
+  0% {
+    transform: scale(1, 1);
+  }
+  22% {
+    transform: scale(1.16, 0.84);
+  }
+  48% {
+    transform: scale(0.93, 1.1);
+  }
+  72% {
+    transform: scale(1.05, 0.96);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+.mascot-landing {
+  animation: mascot-landing 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  transform-origin: center bottom;
+}
+/* فرود آیکون‌ها/گرم‌کردن صفحه پس از پرواز */
+@keyframes onb-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.onb-pop-in {
+  animation: onb-pop-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes wave {

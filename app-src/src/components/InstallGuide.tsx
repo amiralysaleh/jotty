@@ -3,6 +3,8 @@ import { Download, EllipsisVertical, PlusSquare, Share, Smartphone } from "lucid
 import Mascot from "./Mascot";
 import Sheet from "./Sheet";
 import { canPromptInstall, detectDevice, promptInstall, subscribeInstallPrompt } from "../lib/install";
+import { num } from "../lib/format";
+import { t } from "../lib/i18n";
 
 interface Props {
   mode: "auto" | "settings";
@@ -15,7 +17,7 @@ function Step({ n, children }: { n: number; children: React.ReactNode }) {
   return (
     <li className="flex items-start gap-3">
       <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-[#f8a01c] text-sm font-extrabold text-black">
-        {["۱", "۲", "۳", "۴"][n - 1]}
+        {num(n)}
       </span>
       <span className="flex-1 text-sm leading-7 text-white/80">{children}</span>
     </li>
@@ -33,9 +35,9 @@ export default function InstallGuide({ mode, onClose, onNever, onInstalled }: Pr
         <bdi dir="ltr">iPhone / iPad</bdi>
       </>
     ) : device.platform === "android" ? (
-      "اندروید"
+      t("install.android")
     ) : (
-      "کامپیوتر"
+      t("install.desktop")
     );
 
   const install = async () => {
@@ -45,13 +47,13 @@ export default function InstallGuide({ mode, onClose, onNever, onInstalled }: Pr
   };
 
   return (
-    <Sheet label="راهنمای نصب" onClose={onClose} className="!bg-[#1b1b1b]">
+    <Sheet label={t("install.label")} onClose={onClose} className="!bg-[#1b1b1b]">
       <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-white/15" />
       <div className="flex items-center gap-3">
         <Mascot size={72} state="idle" mood="happy" />
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-extrabold">Jotty رو نصب کن</h2>
-          <p className="text-xs leading-5 text-white/50">مثل یک اپ واقعی، تمام‌صفحه و کاملاً آفلاین</p>
+          <h2 className="text-lg font-extrabold">{t("install.title")}</h2>
+          <p className="text-xs leading-5 text-white/50">{t("install.sub")}</p>
         </div>
         <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-[11px] text-white/70">
           <Smartphone size={13} />
@@ -63,18 +65,17 @@ export default function InstallGuide({ mode, onClose, onNever, onInstalled }: Pr
         {device.platform === "ios" && (
           <ol className="space-y-4">
             <Step n={1}>
-              در نوار پایین مرورگر (<bdi dir="ltr">Safari</bdi> یا <bdi dir="ltr">Chrome</bdi>)، دکمهٔ اشتراک‌گذاری
+              {t("install.ios1")}
               <Share size={16} className="mx-1 inline-block align-text-bottom text-[#f8a01c]" />
-              را بزن.
             </Step>
             <Step n={2}>
-              در منو، گزینهٔ
+              {t("install.ios2a")}
               <span className="mx-1 inline-flex items-center gap-1 rounded-lg bg-white/10 px-2 py-0.5 text-white">
                 <PlusSquare size={14} /> <bdi dir="ltr">Add to Home Screen</bdi>
               </span>
-              (<bdi>افزودن به صفحهٔ اصلی</bdi>) را انتخاب کن.
+              {t("install.ios2b")}
             </Step>
-            <Step n={3}>بالا سمت چپ «Add» را بزن؛ آیکون نارنجی Jotty روی صفحهٔ اصلی می‌آید.</Step>
+            <Step n={3}>{t("install.ios3")}</Step>
           </ol>
         )}
 
@@ -86,25 +87,21 @@ export default function InstallGuide({ mode, onClose, onNever, onInstalled }: Pr
                 className="mb-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#f8a01c] py-3 font-bold text-black active:scale-95"
               >
                 <Download size={20} />
-                نصب Jotty
+                {t("install.install")}
               </button>
             )}
             <ol className="space-y-4">
               <Step n={1}>
-                منوی مرورگر
+                {t("install.android1")}
                 <EllipsisVertical size={16} className="mx-1 inline-block align-text-bottom text-[#f8a01c]" />
-                را باز کن.
               </Step>
               <Step n={2}>
-                «<bdi dir="ltr">Install app</bdi>» یا «<bdi dir="ltr">Add to Home screen</bdi>»
-                (نصب برنامه / افزودن به صفحهٔ اصلی) را بزن.
+                <span dir="auto">{t("install.android2")}</span>
               </Step>
-              <Step n={3}>تأیید کن؛ Jotty مثل یک اپ روی صفحهٔ اصلی نصب می‌شود.</Step>
+              <Step n={3}>{t("install.android3")}</Step>
             </ol>
             {!promptReady && (
-              <p className="mt-3 text-[11px] leading-5 text-white/40">
-                در کروم اندروید اگر دکمهٔ نصب نیامد، همین سه قدم بالا همیشه کار می‌کند.
-              </p>
+              <p className="mt-3 text-[11px] leading-5 text-white/40">{t("install.androidNote")}</p>
             )}
           </>
         )}
@@ -117,23 +114,22 @@ export default function InstallGuide({ mode, onClose, onNever, onInstalled }: Pr
                 className="mb-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#f8a01c] py-3 font-bold text-black active:scale-95"
               >
                 <Download size={20} />
-                نصب Jotty
+                {t("install.install")}
               </button>
             ) : (
               <ol className="space-y-4">
                 <Step n={1}>
-                  در <bdi dir="ltr">Chrome</bdi> یا <bdi dir="ltr">Edge</bdi>، آیکون نصب را در سمت راست نوار آدرس بزن
-                  (یا منوی مرورگر ← <span className="mx-1 text-white">«<bdi dir="ltr">Install app</bdi>»</span>).
+                  <span dir="auto">{t("install.desktop1")}</span>
                 </Step>
                 <Step n={2}>
-                  در <bdi dir="ltr">Safari</bdi> مک: منوی <bdi dir="ltr">File</bdi> ← «<bdi dir="ltr">Add to Dock</bdi>».
+                  <span dir="auto">{t("install.desktop2")}</span>
                 </Step>
-                <Step n={3}>تمام؛ Jotty در پنجرهٔ خودش و کاملاً آفلاین باز می‌شود.</Step>
+                <Step n={3}>{t("install.desktop3")}</Step>
               </ol>
             )}
             {promptReady && (
               <p className="text-[11px] leading-5 text-white/40">
-                یا از منوی مرورگر ← «<bdi dir="ltr">Install app</bdi>».
+                <span dir="auto">{t("install.desktopOr")}</span>
               </p>
             )}
           </>
@@ -142,14 +138,14 @@ export default function InstallGuide({ mode, onClose, onNever, onInstalled }: Pr
 
       <div className="mt-5 flex flex-col gap-2">
         <button onClick={onClose} className="w-full rounded-full bg-[#f8a01c] py-3 font-bold text-black active:scale-95">
-          الان نه
+          {t("install.notNow")}
         </button>
         <div className="flex items-center justify-center gap-2">
           <button onClick={onNever} className="rounded-full px-4 py-2 text-xs text-white/50 hover:text-white">
-            دیگه نشون نده
+            {t("install.never")}
           </button>
           {mode === "auto" && (
-            <span className="text-[11px] text-white/25">می‌تونی بعداً از تنظیمات بازش کنی</span>
+            <span className="text-[11px] text-white/25">{t("install.laterFromSettings")}</span>
           )}
         </div>
       </div>

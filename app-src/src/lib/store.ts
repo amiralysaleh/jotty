@@ -4,6 +4,7 @@
 // و در اولین اجرا یک‌بار به ساختار تازه منتقل می‌شوند.
 
 import { COLOR_CYCLE, autoTitle, guessCategory, newNote } from "./format";
+import { getLang, t } from "./i18n";
 import { APP_VERSION } from "./version";
 import type { AppSettings, AppState, Category, ColorKey, CustomModelEntry, Note, Task } from "./types";
 
@@ -512,41 +513,43 @@ export function parseBackup(text: string): AppState {
   try {
     obj = JSON.parse(text);
   } catch {
-    throw new Error("فایل پشتیبان یک JSON معتبر نیست.");
+    throw new Error(t("err.backupJson"));
   }
-  if (!obj || typeof obj !== "object") throw new Error("ساختار فایل پشتیبان شناسایی نشد.");
+  if (!obj || typeof obj !== "object") throw new Error(t("err.backupStructure"));
   const r = obj as Record<string, unknown>;
   const data = r.data && typeof r.data === "object" ? (r.data as Record<string, unknown>) : r;
   if (!Array.isArray(data.notes) && !Array.isArray(data.tasks) && !Array.isArray(data.reminders)) {
-    throw new Error("در این فایل پشتیبان یادداشتی پیدا نشد.");
+    throw new Error(t("err.backupNoNotes"));
   }
   // پشتیبان نسخهٔ قبل فقط یادداشت داشت و ممکن است آرایهٔ tasks نداشته باشد
   // پشتیبان نسخهٔ قدیمی هم پذیرفته می‌شود
   const isOld = r.app !== "jotty";
   const state = isOld ? migrateOld(data) : normalizeState(data);
-  if (!state) throw new Error("در این فایل پشتیبان یادداشتی پیدا نشد.");
+  if (!state) throw new Error(t("err.backupNoNotes"));
   state.notes = state.notes.map((n) => ({ ...n, audioId: null }));
   return state;
 }
 
 export function buildMarkdown(state: AppState) {
+  const lang = getLang();
+  const loc = lang === "fa" ? "fa-IR" : "en-US";
   const notes = [...state.notes].sort((a, b) => b.createdAt - a.createdAt);
   const out: string[] = [];
-  out.push("# یادداشت‌های Jotty");
+  out.push(t("md.title"));
   out.push("");
-  out.push(`تاریخ خروجی: ${new Date().toLocaleString("fa-IR")}`);
-  out.push(`تعداد یادداشت‌ها: ${notes.length}`);
+  out.push(t("md.exportedAt", { date: new Date().toLocaleString(loc) }));
+  out.push(t("md.count", { n: notes.length }));
   out.push("");
   for (const n of notes) {
     out.push("---");
     out.push("");
-    out.push(`## ${(n.title || autoTitle(n.body) || "یادداشت بدون عنوان").replace(/\r?\n/g, " ")}`);
+    out.push(`## ${(n.title || autoTitle(n.body) || t("md.untitled")).replace(/\r?\n/g, " ")}`);
     out.push("");
-    const meta = [`تاریخ: ${new Date(n.createdAt).toLocaleString("fa-IR")}`];
-    if (n.reminderAt) meta.push(`یادآور: ${new Date(n.reminderAt).toLocaleString("fa-IR")}`);
-    if (n.favorite) meta.push("مهم");
-    if (n.pinned) meta.push("سنجاق‌شده");
-    if (n.archived) meta.push("بایگانی");
+    const meta = [t("md.date", { date: new Date(n.createdAt).toLocaleString(loc) })];
+    if (n.reminderAt) meta.push(t("md.reminder", { date: new Date(n.reminderAt).toLocaleString(loc) }));
+    if (n.favorite) meta.push(t("md.favorite"));
+    if (n.pinned) meta.push(t("md.pinned"));
+    if (n.archived) meta.push(t("md.archived"));
     out.push(`> ${meta.join(" · ")}`);
     out.push("");
     if (n.isList) {
@@ -558,7 +561,7 @@ export function buildMarkdown(state: AppState) {
     }
     out.push("");
   }
-  if (!notes.length) out.push("_هنوز یادداشتی ثبت نشده است._");
+  if (!notes.length) out.push(t("md.empty"));
   return out.join("\n");
 }
 
