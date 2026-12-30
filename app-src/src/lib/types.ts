@@ -64,6 +64,8 @@ export interface AppSettings {
   saveAudio: boolean;
   /** notifications & web push switch (default OFF until the user turns it on) */
   notificationsEnabled: boolean;
+  /** ارسال آمار ناشناس مصرف (پیش‌فرض روشن؛ هیچ متن یا صدایی ارسال نمی‌شود) */
+  analyticsEnabled: boolean;
   customModels: CustomModelEntry[];
 }
 

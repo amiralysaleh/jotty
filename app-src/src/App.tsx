@@ -30,6 +30,14 @@ import { wordsToText } from "./lib/dictation";
 import { addNotifiedKey, getNotifiedKeys, showSystemNotification } from "./lib/notify";
 import { remindersFromNotes, syncReminders } from "./lib/push";
 import {
+  initAnalytics,
+  setAnalyticsEnabled,
+  snapshotFromState,
+  trackAppOpen,
+  trackEvent,
+  updateAnalytics,
+} from "./lib/analytics";
+import {
   deleteModel,
   downloadModel as downloadPackModel,
   engine,
@@ -204,6 +212,10 @@ export default function App() {
   /* ---------------- راه‌اندازی ---------------- */
 
   useEffect(() => {
+    initAnalytics();
+  }, []);
+
+  useEffect(() => {
     let alive = true;
     (async () => {
       const s = await loadState();
@@ -219,6 +231,17 @@ export default function App() {
       alive = false;
     };
   }, [refreshCached, refreshAudioCount]);
+
+  useEffect(() => {
+    if (!bootDone || !state) return;
+    setAnalyticsEnabled(state.settings.analyticsEnabled);
+    updateAnalytics(snapshotFromState(state, cached));
+  }, [bootDone, state, cached]);
+
+  useEffect(() => {
+    if (!bootDone || !state?.settings.analyticsEnabled) return;
+    trackAppOpen();
+  }, [bootDone, state?.settings.analyticsEnabled]);
 
   useEffect(() => {
     if (!loadedRef.current || !state) return;
@@ -283,9 +306,12 @@ export default function App() {
     if (!t) return;
     const task = newTask(t);
     setState((prev) => (prev ? { ...prev, tasks: [task, ...prev.tasks] } : prev));
+    trackEvent("task_created");
   }, []);
 
   const updateTask = useCallback((id: string, p: Partial<Task>) => {
+    const cur = stateRef.current?.tasks.find((t) => t.id === id);
+    if (p.done === true && cur && !cur.done) trackEvent("task_completed");
     setState((prev) =>
       prev
         ? {
@@ -349,6 +375,7 @@ export default function App() {
         reminderAt: at,
       });
       setState((prev) => (prev ? { ...prev, notes: [n, ...prev.notes] } : prev));
+      trackEvent("reminder_created");
       toast(t("toast.reminderSet"));
     },
     [toast],
@@ -487,6 +514,7 @@ export default function App() {
         }
         setDl({ phase: "done", percent: 1, loaded: pack.size, total: pack.size });
         await refreshCached();
+        trackEvent("model_downloaded", { model: packId });
         return true;
       } catch (err) {
         setDl({ phase: "error", error: (err as Error).message || String(err) });
@@ -540,6 +568,7 @@ export default function App() {
           );
         }
         await refreshCached();
+        trackEvent("model_downloaded", { model: pack.id });
         toast(t("settings.toastModelReady", { title: packDisplayTitle(pack) }));
         return pack;
       } catch (err) {
@@ -684,6 +713,7 @@ export default function App() {
         if (title) {
           const task = newTask(title);
           setState((prev) => (prev ? { ...prev, tasks: [task, ...prev.tasks] } : prev));
+          trackEvent("task_created");
           toast(t("toast.taskAdded"), undefined, true);
           setTab("todo");
         }
@@ -724,6 +754,7 @@ export default function App() {
           };
         });
         toast(t("toast.recAppended"), undefined, true);
+        trackEvent("recording_saved");
       } else {
         const n = newNote({
           title: autoTitle(text),
@@ -737,6 +768,8 @@ export default function App() {
         setFresh(false);
         setOpenId(n.id);
         toast(t("toast.recSaved"), undefined, true);
+        trackEvent("recording_saved");
+        trackEvent("note_created");
       }
       setRecorder(null);
     },
@@ -754,6 +787,7 @@ export default function App() {
     setState((prev) => (prev ? { ...prev, notes: [n, ...prev.notes] } : prev));
     setFresh(true);
     setOpenId(n.id);
+    trackEvent("note_created");
   }, []);
 
   const backFromEditor = useCallback(() => {
@@ -817,6 +851,7 @@ export default function App() {
         setFresh(false);
         setOpenId(n.id);
         toast(t("toast.audioTranscribed"), undefined, true);
+        trackEvent("note_created");
       } catch (err) {
         toast(t("app.transcribeFail", { msg: (err as Error).message || "" }));
       }

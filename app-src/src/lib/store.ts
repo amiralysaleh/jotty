@@ -28,6 +28,7 @@ export function defaultSettings(): AppSettings {
     commands: true,
     saveAudio: false,
     notificationsEnabled: false,
+    analyticsEnabled: true,
     customModels: [],
   };
 }
@@ -189,6 +190,7 @@ export function normalizeState(raw: unknown): AppState {
     commands: rs.commands === undefined ? true : rs.commands === true,
     saveAudio: explicitV2 ? rs.saveAudio === true : false,
     notificationsEnabled: rs.notificationsEnabled === true,
+    analyticsEnabled: rs.analyticsEnabled === false ? false : true,
     customModels: normalizeCustomModels(rs.customModels),
   };
 

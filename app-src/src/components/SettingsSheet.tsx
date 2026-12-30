@@ -8,12 +8,14 @@ import {
   HardDrive,
   Info,
   Languages,
+  ShieldCheck,
   Smartphone,
   Trash2,
   Upload,
   X,
 } from "lucide-react";
 import Sheet from "./Sheet";
+import { setAnalyticsEnabled, trackEvent } from "../lib/analytics";
 import { formatBytes, formatMB, num } from "../lib/format";
 import { t, useI18n } from "../lib/i18n";
 import {
@@ -129,6 +131,7 @@ export default function SettingsSheet(props: Props) {
   const changeAppLanguage = (next: "fa" | "en") => {
     if (next === lang) return;
     setLang(next, { markChosen: true });
+    trackEvent("lang_switched", { lang: next });
     // پیام به زبان تازه (t پس از setLang زبان جاری را خوانده است)
     toast(t("settings.langChanged"));
   };
@@ -167,6 +170,7 @@ export default function SettingsSheet(props: Props) {
       onPatchSettings({ notificationsEnabled: false });
       setPushBusy(true);
       await unsubscribeBackgroundPush();
+      trackEvent("push_disabled");
       setPushBusy(false);
       refreshPush();
       toast(t("settings.toastNotifOff"));
@@ -176,6 +180,7 @@ export default function SettingsSheet(props: Props) {
     setPushBusy(true);
     const res = await subscribeBackgroundPush();
     if (res.ok) {
+      trackEvent("push_enabled");
       await syncReminders(remindersFromNotes(state.notes, getNotifiedKeys()), true);
       toast(t("settings.toastBgOn"));
     } else if (res.reason === "ios_needs_install") {
@@ -729,6 +734,34 @@ export default function SettingsSheet(props: Props) {
               <span>{t("settings.exportMd")}</span>
             </button>
           </div>
+        </section>
+
+        {/* ---------------- حریم خصوصی ---------------- */}
+        <section className="mt-4 rounded-3xl border border-white/10 bg-[#171717] p-4" data-section="privacy">
+          <h3 className="flex items-center gap-2 text-xs font-bold text-white/50">
+            <ShieldCheck size={14} />
+            {t("settings.privacyHead")}
+          </h3>
+
+          <div className="mt-3 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-sm">{t("settings.analytics")}</div>
+              <div className="text-[11px] leading-5 text-white/40">{t("settings.analyticsDesc")}</div>
+            </div>
+            <Toggle
+              checked={settings.analyticsEnabled}
+              onChange={(v) => {
+                onPatchSettings({ analyticsEnabled: v });
+                setAnalyticsEnabled(v);
+                toast(v ? t("settings.toastAnalyticsOn") : t("settings.toastAnalyticsOff"));
+              }}
+              label={t("settings.analytics")}
+            />
+          </div>
+
+          <p className="mt-3 border-t border-white/10 pt-3 text-[11px] leading-5 text-white/40">
+            {t("settings.analyticsFoot")}
+          </p>
         </section>
 
         {/* ---------------- راهنمای نصب ---------------- */}

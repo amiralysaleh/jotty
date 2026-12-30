@@ -10,12 +10,20 @@
  */
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { DatabaseSync } from "node:sqlite";
 import worker, {
   encryptPayload,
   sendWebPush,
   runScheduled,
   getVapidPublicKey,
+  hashAdminPassword,
 } from "./worker.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SCHEMA_SQL = fs.readFileSync(path.join(__dirname, "schema.sql"), "utf8");
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -98,6 +106,58 @@ class FakeKV {
 }
 
 const rnd = (n) => new Uint8Array(crypto.webcrypto.getRandomValues(new Uint8Array(n)));
+
+/* ------------------------------------------------------------------ */
+/* D1 mock backed by a real in-memory SQLite (node:sqlite)             */
+/* ------------------------------------------------------------------ */
+
+class FakeD1Statement {
+  constructor(db, sql, params = []) {
+    this.db = db;
+    this.sql = sql;
+    this.params = params;
+  }
+  bind(...params) {
+    return new FakeD1Statement(this.db, this.sql, params);
+  }
+  async all() {
+    const rows = this.db.prepare(this.sql).all(...this.params).map((r) => ({ ...r }));
+    return { success: true, results: rows, meta: {} };
+  }
+  async first() {
+    const row = this.db.prepare(this.sql).get(...this.params);
+    return row ? { ...row } : null;
+  }
+  async run() {
+    const r = this.db.prepare(this.sql).run(...this.params);
+    return { success: true, meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) }, results: [] };
+  }
+}
+
+class FakeD1 {
+  constructor(schema) {
+    this.sqlite = new DatabaseSync(":memory:");
+    this.sqlite.exec(schema);
+  }
+  prepare(sql) {
+    return new FakeD1Statement(this.sqlite, sql);
+  }
+  async batch(stmts) {
+    const out = [];
+    this.sqlite.exec("BEGIN");
+    try {
+      for (const s of stmts) {
+        if (/^\s*(select|with)\b/i.test(s.sql)) out.push(await s.all());
+        else out.push(await s.run());
+      }
+      this.sqlite.exec("COMMIT");
+    } catch (err) {
+      this.sqlite.exec("ROLLBACK");
+      throw err;
+    }
+    return out;
+  }
+}
 
 async function makeReceiver() {
   const pair = await crypto.webcrypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, [
@@ -198,6 +258,7 @@ async function verifyVapid(authorization, endpoint, expectedPublicKey, expectedS
 
 console.log("\nWorker flow (fake KV + fake push service)");
 
+const ADMIN_TEST_PASSWORD = "correct-horse-battery-staple-42";
 const ENV = await (async () => {
   // generate a VAPID key pair like the production one (private JWK + public raw)
   const pair = await crypto.webcrypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, [
@@ -208,10 +269,13 @@ const ENV = await (async () => {
   const pubRaw = new Uint8Array(await crypto.webcrypto.subtle.exportKey("raw", pair.publicKey));
   return {
     JOTTY_PUSH_KV: new FakeKV(),
+    ANALYTICS_DB: new FakeD1(SCHEMA_SQL),
     VAPID_PUBLIC_KEY: b64uEncode(pubRaw),
     VAPID_PRIVATE_JWK: JSON.stringify(privJwk),
     VAPID_SUBJECT: "https://amiralysaleh.github.io/jotty/",
     ALLOWED_ORIGINS: "https://amiralysaleh.github.io",
+    ADMIN_PASSWORD_HASH: await hashAdminPassword(ADMIN_TEST_PASSWORD, 1000),
+    ADMIN_SESSION_SECRET: b64uEncode(rnd(32)),
   };
 })();
 
@@ -242,7 +306,7 @@ async function call(path, { method = "POST", body, origin = ORIGIN } = {}) {
 await test("GET /health and /vapid-public-key", async () => {
   const h = await call("/health", { method: "GET" });
   assert.equal(h.status, 200);
-  assert.deepEqual(await h.json(), { ok: true, service: "jotty-push", version: "1.0.0" });
+  assert.deepEqual(await h.json(), { ok: true, service: "jotty-push", version: "2.0.0" });
   assert.equal(h.headers.get("Access-Control-Allow-Origin"), ORIGIN);
 
   const k = await call("/vapid-public-key", { method: "GET" });
@@ -482,6 +546,451 @@ await test("sendWebPush keeps oversized payloads under the 4096-octet push limit
   assert.ok(body.length <= 4096, "request body ≤ 4096 octets (body includes header)");
   const payload = JSON.parse(await decryptPush(body, recv3));
   assert.ok(payload.body.length > 0);
+});
+
+/* ------------------------------------------------------------------ */
+/* 3. Anonymous analytics (D1)                                          */
+/* ------------------------------------------------------------------ */
+
+console.log("\nAnalytics + admin panel (fake D1 backed by SQLite)");
+
+const anClient = "cccccccc-1111-4222-8333-000000000001";
+const anClient2 = "cccccccc-1111-4222-8333-000000000002";
+
+await test("POST /analytics/event upserts device and inserts only allow-listed events", async () => {
+  const res = await call("/analytics/event", {
+    body: {
+      clientId: anClient,
+      platform: "ios",
+      installed: true,
+      lang: "fa",
+      appVersion: "2.8.0",
+      pushEnabled: true,
+      modelsDownloaded: ["en-fa", "fa", "en-fa", "bad model!", 42],
+      counts: { notes: 7, tasksOpen: 2, tasksDone: 5, remindersActive: 1 },
+      events: [
+        { name: "app_open" },
+        { name: "recording_saved", meta: { model: "en-fa", lang: "fa" } },
+        { name: "note_created", meta: { model: "en-fa", text: "این متن محرمانه نباید ذخیره شود", note: "x" } },
+        { name: "hack_attempt" },
+        { name: "task_created", meta: { text: "secret task title" } },
+      ],
+      noteText: "متن کامل یادداشت کاربر",
+      title: "عنوان یادداشت",
+    },
+  });
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("Access-Control-Allow-Origin"), ORIGIN);
+  const data = await res.json();
+  assert.deepEqual(data, { ok: true, accepted: 4 });
+
+  const dev = await ENV.ANALYTICS_DB.prepare("SELECT * FROM devices WHERE client_id = ?").bind(anClient).first();
+  assert.equal(dev.platform, "ios");
+  assert.equal(dev.installed, 1);
+  assert.equal(dev.lang, "fa");
+  assert.equal(dev.app_version, "2.8.0");
+  assert.equal(dev.push_enabled, 1);
+  assert.equal(dev.models_downloaded, JSON.stringify(["en-fa", "fa"]));
+  assert.equal(dev.notes_count, 7);
+  assert.equal(dev.tasks_open, 2);
+  assert.equal(dev.tasks_done, 5);
+  assert.equal(dev.reminders_active, 1);
+
+  const events = (await ENV.ANALYTICS_DB.prepare("SELECT * FROM events WHERE client_id = ? ORDER BY id").bind(anClient).all()).results;
+  assert.equal(events.length, 4);
+  assert.deepEqual(events.map((e) => e.event_name), ["app_open", "recording_saved", "note_created", "task_created"]);
+  assert.equal(events[1].meta, JSON.stringify({ model: "en-fa", lang: "fa" }));
+  // free text in meta is stripped; unknown fields never reach the database
+  assert.equal(events[2].meta, JSON.stringify({ model: "en-fa" }));
+  assert.equal(events[3].meta, null);
+  const dump = JSON.stringify(events) + JSON.stringify(dev);
+  assert.ok(!dump.includes("محرمانه") && !dump.includes("یادداشت کاربر") && !dump.includes("secret task title"));
+  assert.match(events[0].day, /^\d{4}-\d{2}-\d{2}$/);
+});
+
+await test("POST /analytics/event updates existing device without changing first_seen_at; caps 20 events", async () => {
+  const before = await ENV.ANALYTICS_DB.prepare("SELECT first_seen_at FROM devices WHERE client_id = ?").bind(anClient).first();
+  const many = [];
+  for (let i = 0; i < 30; i++) many.push({ name: "app_open" });
+  const res = await call("/analytics/event", {
+    body: {
+      clientId: anClient,
+      platform: "ios",
+      installed: false,
+      lang: "en",
+      appVersion: "2.8.0",
+      pushEnabled: false,
+      modelsDownloaded: ["en-fa"],
+      counts: { notes: 9, tasksOpen: 1, tasksDone: 6, remindersActive: 0 },
+      events: many,
+    },
+  });
+  const data = await res.json();
+  assert.equal(data.accepted, 20);
+  const dev = await ENV.ANALYTICS_DB.prepare("SELECT * FROM devices WHERE client_id = ?").bind(anClient).first();
+  assert.equal(dev.first_seen_at, before.first_seen_at);
+  assert.equal(dev.lang, "en");
+  assert.equal(dev.push_enabled, 0);
+  assert.equal(dev.notes_count, 9);
+});
+
+await test("POST /analytics/event rejects unknown clientId / bad body / oversized body", async () => {
+  const bad1 = await call("/analytics/event", { body: { clientId: "x", events: [] } });
+  assert.equal(bad1.status, 400);
+  const bad2 = await call("/analytics/event", { body: { clientId: anClient, pad: "x".repeat(9000) } });
+  assert.equal(bad2.status, 400);
+});
+
+await test("GET /analytics/event is 405; disallowed origin gets no CORS header", async () => {
+  const r = await call("/analytics/event", { method: "GET", origin: null });
+  assert.equal(r.status, 405);
+  const evil = await call("/analytics/event", {
+    body: {
+      clientId: "cccccccc-1111-4222-8333-000000000099",
+      platform: "desktop",
+      installed: false,
+      lang: "en",
+      appVersion: "2.8.0",
+      pushEnabled: false,
+      modelsDownloaded: [],
+      counts: { notes: 1, tasksOpen: 0, tasksDone: 0, remindersActive: 0 },
+      events: [{ name: "app_open" }],
+    },
+    origin: "https://evil.example",
+  });
+  assert.equal(evil.status, 200);
+  assert.equal(evil.headers.get("Access-Control-Allow-Origin"), null);
+});
+
+/* ------------------------------------------------------------------ */
+/* 4. Admin auth + panel                                                */
+/* ------------------------------------------------------------------ */
+
+function cookieCall(pathName, { method = "GET", body, cookie, origin = null, ip } = {}) {
+  const headers = {};
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  if (cookie) headers["Cookie"] = cookie;
+  if (origin) headers["Origin"] = origin;
+  if (ip) headers["CF-Connecting-IP"] = ip;
+  const req = new Request("https://jotty-push.example.workers.dev" + pathName, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  return worker.fetch(req, ENV);
+}
+
+let adminCookie = "";
+
+await test("GET /admin serves the login view with strict security headers", async () => {
+  const res = await cookieCall("/admin");
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("Content-Type"), /text\/html/);
+  assert.equal(res.headers.get("X-Frame-Options"), "DENY");
+  assert.equal(res.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.equal(res.headers.get("Cache-Control"), "no-store");
+  assert.match(res.headers.get("Content-Security-Policy"), /default-src 'none'/);
+  assert.match(res.headers.get("Content-Security-Policy"), /frame-ancestors 'none'/);
+  const html = await res.text();
+  assert.match(html, /data-authed="0"/);
+  assert.match(html, /پنل ادمین Jotty/);
+  assert.match(html, /login-form/);
+});
+
+await test("admin API is closed without a session cookie (401)", async () => {
+  for (const [p, method] of [
+    ["/admin/api/stats", "GET"],
+    ["/admin/api/broadcasts", "GET"],
+    ["/admin/api/broadcast/preview", "POST"],
+    ["/admin/api/broadcast", "POST"],
+  ]) {
+    const res = await cookieCall(p, { method, body: method === "POST" ? {} : undefined });
+    assert.equal(res.status, 401, p + " must be 401 without cookie");
+  }
+});
+
+await test("POST /admin/login: wrong password 401, right password sets HttpOnly Secure SameSite=Strict cookie", async () => {
+  const wrong = await cookieCall("/admin/login", { method: "POST", body: { password: "nope" } });
+  assert.equal(wrong.status, 401);
+  assert.equal((await wrong.json()).ok, false);
+
+  const ok = await cookieCall("/admin/login", { method: "POST", body: { password: ADMIN_TEST_PASSWORD } });
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).ok, true);
+  const setCookie = ok.headers.get("Set-Cookie") || "";
+  assert.match(setCookie, /^jotty_admin=v1\.\d+\.[A-Za-z0-9_-]+; Path=\/; HttpOnly; Secure; SameSite=Strict; Max-Age=604800$/);
+  adminCookie = setCookie.split(";")[0];
+
+  // tampered token is rejected
+  const tampered = await cookieCall("/admin/api/stats", { cookie: adminCookie.slice(0, -2) + "xx" });
+  assert.notEqual(tampered.status, 200);
+
+  const html = await cookieCall("/admin", { cookie: adminCookie });
+  assert.match(await html.text(), /data-authed="1"/);
+});
+
+await test("POST /admin/login rate-limits repeated failures (429 after 5)", async () => {
+  const ip = "203.0.113.77";
+  for (let i = 0; i < 5; i++) {
+    const r = await cookieCall("/admin/login", { method: "POST", body: { password: "wrong" + i }, ip });
+    assert.equal(r.status, 401);
+  }
+  const blocked = await cookieCall("/admin/login", {
+    method: "POST",
+    body: { password: ADMIN_TEST_PASSWORD },
+    ip,
+  });
+  assert.equal(blocked.status, 429);
+  assert.ok(Number(blocked.headers.get("Retry-After")) > 0);
+});
+
+await test("POST /admin/login rejects cross-origin requests (403)", async () => {
+  const res = await cookieCall("/admin/login", {
+    method: "POST",
+    body: { password: ADMIN_TEST_PASSWORD },
+    origin: "https://evil.example",
+    ip: "203.0.113.78",
+  });
+  assert.equal(res.status, 403);
+});
+
+/* ------------------------------------------------------------------ */
+/* 5. Admin stats                                                       */
+/* ------------------------------------------------------------------ */
+
+await test("GET /admin/api/stats returns KPIs, breakdowns, usage and 14-day trend", async () => {
+  const res = await cookieCall("/admin/api/stats", { cookie: adminCookie });
+  assert.equal(res.status, 200);
+  const s = await res.json();
+  assert.equal(s.ok, true);
+  assert.equal(s.kpi.devices, 2);
+  assert.equal(s.kpi.pushSubscribers, 0);
+  assert.equal(s.kpi.dau, 2);
+  assert.equal(s.languages.en, 2);
+  assert.equal(s.languages.fa, 0);
+  assert.equal(s.platforms.ios, 1);
+  assert.equal(s.platforms.desktop, 1);
+  assert.equal(s.trend.length, 14);
+  assert.equal(s.trend[13].day, new Date().toISOString().slice(0, 10));
+  assert.ok(s.trend[13].active >= 2);
+  assert.equal(s.usage.total.app_open, 22);
+  assert.equal(s.usage.total.recording_saved, 1);
+  assert.equal(s.usage.today.app_open, 22);
+  assert.deepEqual(s.models, [{ model: "en-fa", count: 1 }]);
+  assert.deepEqual(s.versions, [{ version: "2.8.0", count: 2 }]);
+});
+
+/* ------------------------------------------------------------------ */
+/* 6. Broadcast push                                                    */
+/* ------------------------------------------------------------------ */
+
+// three subscribers with different platforms / languages, plus D1 device rows
+const subIds = [
+  "dddddddd-1111-4222-8333-000000000001", // fa + ios (3rd event count irrelevant)
+  "dddddddd-1111-4222-8333-000000000002", // en + ios
+  "dddddddd-1111-4222-8333-000000000003", // fa + android
+];
+const subReceivers = {};
+const subTokens = {};
+
+for (let i = 0; i < subIds.length; i++) {
+  const id = subIds[i];
+  const recv = await makeReceiver();
+  subReceivers[id] = recv;
+  subTokens[id] = b64uEncode(rnd(32));
+  const sub = await call("/subscribe", {
+    body: {
+      clientId: id,
+      clientToken: subTokens[id],
+      subscription: { endpoint, keys: { p256dh: recv.p256dh, auth: recv.auth } },
+    },
+  });
+  assert.equal(sub.status, 200);
+  await call("/analytics/event", {
+    body: {
+      clientId: id,
+      platform: i === 2 ? "android" : "ios",
+      installed: true,
+      lang: i === 1 ? "en" : "fa",
+      appVersion: "2.8.0",
+      pushEnabled: true,
+      modelsDownloaded: ["en-fa"],
+      counts: { notes: i, tasksOpen: 0, tasksDone: 0, remindersActive: 0 },
+      events: [{ name: "push_enabled" }],
+    },
+  });
+}
+
+await test("POST /admin/api/broadcast/preview counts subscribers by lang/platform filter", async () => {
+  const all = await cookieCall("/admin/api/broadcast/preview", {
+    method: "POST",
+    body: { filterLang: "all", filterPlatform: "all" },
+    cookie: adminCookie,
+  });
+  assert.equal((await all.json()).targeted, 3);
+
+  const fa = await cookieCall("/admin/api/broadcast/preview", {
+    method: "POST",
+    body: { filterLang: "fa", filterPlatform: "all" },
+    cookie: adminCookie,
+  });
+  const faJson = await fa.json();
+  assert.equal(faJson.targeted, 2);
+  assert.equal(faJson.excluded, 1);
+
+  const faIos = await cookieCall("/admin/api/broadcast/preview", {
+    method: "POST",
+    body: { filterLang: "fa", filterPlatform: "ios" },
+    cookie: adminCookie,
+  });
+  assert.equal((await faIos.json()).targeted, 1);
+});
+
+await test("POST /admin/api/broadcast sends filtered push, records history, decrypts payload", async () => {
+  pushes.length = 0;
+  pushStatus = 201;
+  const res = await cookieCall("/admin/api/broadcast", {
+    method: "POST",
+    body: {
+      title: "نسخهٔ جدید Jotty",
+      body: "نسخهٔ ۲٫۸٫۰ با پنل ادمین آمد!",
+      url: "./",
+      filterLang: "fa",
+      filterPlatform: "ios",
+    },
+    cookie: adminCookie,
+  });
+  assert.equal(res.status, 200);
+  const d = await res.json();
+  assert.equal(d.ok, true);
+  assert.equal(d.done, true);
+  assert.equal(d.totalTargeted, 1);
+  assert.equal(d.sentOk, 1);
+  assert.equal(d.sentFailed, 0);
+  assert.equal(d.expiredRemoved, 0);
+  assert.equal(pushes.length, 1);
+
+  const payload = JSON.parse(await decryptPush(pushes[0].init.body, subReceivers[subIds[0]]));
+  assert.equal(payload.title, "نسخهٔ جدید Jotty");
+  assert.equal(payload.body, "نسخهٔ ۲٫۸٫۰ با پنل ادمین آمد!");
+  assert.equal(payload.tag, "jotty-broadcast-" + d.broadcastId);
+  assert.equal(payload.url, "./");
+
+  const hist = await cookieCall("/admin/api/broadcasts", { cookie: adminCookie });
+  const list = (await hist.json()).broadcasts;
+  assert.equal(list.length, 1);
+  assert.equal(list[0].title, "نسخهٔ جدید Jotty");
+  assert.equal(list[0].filterLang, "fa");
+  assert.equal(list[0].filterPlatform, "ios");
+  assert.equal(list[0].totalTargeted, 1);
+  assert.equal(list[0].sentOk, 1);
+  assert.ok(list[0].createdAt > 0);
+});
+
+await test("POST /admin/api/broadcast rejects empty title/body and sanitizes url", async () => {
+  const bad = await cookieCall("/admin/api/broadcast", {
+    method: "POST",
+    body: { title: "", body: "x" },
+    cookie: adminCookie,
+  });
+  assert.equal(bad.status, 400);
+
+  pushes.length = 0;
+  pushStatus = 201;
+  const res = await cookieCall("/admin/api/broadcast", {
+    method: "POST",
+    body: {
+      title: "لینک",
+      body: "متن",
+      url: "javascript:alert(1)",
+      filterLang: "all",
+      filterPlatform: "android",
+    },
+    cookie: adminCookie,
+  });
+  const d = await res.json();
+  assert.equal(d.sentOk, 1);
+  const payload = JSON.parse(await decryptPush(pushes[0].init.body, subReceivers[subIds[2]]));
+  assert.equal(payload.url, "./");
+});
+
+await test("broadcast removes 404/410 subscriptions from KV and D1 (push_enabled=0)", async () => {
+  pushes.length = 0;
+  pushStatus = 410;
+  const res = await cookieCall("/admin/api/broadcast", {
+    method: "POST",
+    body: { title: "پاک‌سازی", body: "تست ۴۱۰", filterLang: "all", filterPlatform: "ios" },
+    cookie: adminCookie,
+  });
+  const d = await res.json();
+  assert.equal(d.expiredRemoved, 2);
+  assert.equal(d.sentOk, 0);
+  assert.equal(await ENV.JOTTY_PUSH_KV.get("client:" + subIds[0]), null);
+  assert.equal(await ENV.JOTTY_PUSH_KV.get("client:" + subIds[1]), null);
+  const dev = await ENV.ANALYTICS_DB.prepare("SELECT push_enabled FROM devices WHERE client_id = ?").bind(subIds[0]).first();
+  assert.equal(dev.push_enabled, 0);
+  // the android client (not targeted this round) is untouched
+  assert.ok(await ENV.JOTTY_PUSH_KV.get("client:" + subIds[2]));
+  pushStatus = 201;
+});
+
+await test("large broadcast is paginated in safe batches and completes across calls", async () => {
+  // recreate 11 fresh subscribers (plus the remaining android one = 12 in the index)
+  const extraIds = [];
+  for (let i = 0; i < 11; i++) {
+    const id = "eeeeeeee-1111-4222-8333-0000000000" + String(i).padStart(2, "0");
+    const recv = await makeReceiver();
+    extraIds.push({ id, recv });
+    const sub = await call("/subscribe", {
+      body: {
+        clientId: id,
+        clientToken: b64uEncode(rnd(32)),
+        subscription: { endpoint, keys: { p256dh: recv.p256dh, auth: recv.auth } },
+      },
+    });
+    assert.equal(sub.status, 200);
+  }
+  pushes.length = 0;
+  pushStatus = 201;
+  let res = await cookieCall("/admin/api/broadcast", {
+    method: "POST",
+    body: { title: "دسته‌ای", body: "ارسال دسته‌ای", filterLang: "all", filterPlatform: "all" },
+    cookie: adminCookie,
+  });
+  let d = await res.json();
+  // 11 new + 1 remaining android subscriber + 2 stale index entries from the 410 round
+  assert.equal(d.totalTargeted, 14);
+  assert.equal(d.done, false);
+  assert.equal(d.cursor, 10);
+  assert.equal(d.sentOk, 8);
+  assert.equal(d.expiredRemoved, 2);
+  assert.equal(d.remaining, 4);
+  assert.equal(pushes.length, 8); // 2 stale index entries are dropped without a send
+
+  res = await cookieCall("/admin/api/broadcast", {
+    method: "POST",
+    body: { broadcastId: d.broadcastId, cursor: d.cursor },
+    cookie: adminCookie,
+  });
+  d = await res.json();
+  assert.equal(d.done, true);
+  assert.equal(d.sentOk, 12);
+  assert.equal(d.expiredRemoved, 2);
+  assert.equal(d.processed, 4);
+  assert.equal(pushes.length, 12);
+
+  const hist = await cookieCall("/admin/api/broadcasts", { cookie: adminCookie });
+  const list = (await hist.json()).broadcasts;
+  assert.equal(list[0].sentOk, 12);
+  assert.equal(list[0].totalTargeted, 14);
+  assert.equal(list[0].expiredRemoved, 2);
+});
+
+await test("POST /admin/logout clears the session cookie", async () => {
+  const res = await cookieCall("/admin/logout", { method: "POST", body: {} });
+  assert.equal(res.status, 200);
+  const sc = res.headers.get("Set-Cookie") || "";
+  assert.match(sc, /jotty_admin=; Path=\/; HttpOnly; Secure; SameSite=Strict; Max-Age=0/);
 });
 
 globalThis.fetch = realFetch;
