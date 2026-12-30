@@ -1,19 +1,49 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Bell } from "lucide-react";
 import Mascot from "./Mascot";
 import { getDir, t, useI18n, type Lang } from "../lib/i18n";
+import { getNotifyPermission, notifySupported } from "../lib/notify";
+
+export type OnboardingNotifResult = "granted" | "denied" | "error";
 
 interface Props {
-  /** وقتی انتخاب زبان + انیمیشن پرواز مسکات تمام شد صدا زده می‌شود */
+  /** وقتی انتخاب زبان + (مرحلهٔ اعلان) + انیمیشن پرواز مسکات تمام شد صدا زده می‌شود */
   onDone: () => void;
+  /** فعال‌سازی واقعی اعلان‌ها (درخواست مجوز + اشتراک Web Push + ذخیرهٔ تنظیم + همگام‌سازی یادآورها) */
+  onEnableNotifications: () => Promise<OnboardingNotifResult>;
 }
 
-type Phase = "choose" | "celebrate" | "fly";
+type Phase = "choose" | "notif" | "celebrate" | "fly";
 
 const MASCOT_SIZE = 200;
 const CELEBRATE_MS = 220;
+const NOTIF_ENABLE_MS = 320;
+const NOTIF_SKIP_MS = 200;
+const NOTIF_NOTICE_MS = 900;
+const TEXT_SWAP_MS = 160;
 const FLIGHT_MS = 660;
 const REDUCED_MS = 90;
 const LANDING_CLASS = "mascot-landing";
+/** اگر کاربر دوباره به نحوی وارد آنبردینگ شد، مرحلهٔ اعلان تکرار نشود */
+export const NOTIF_ASKED_KEY = "jotty-notif-asked";
+
+const prefersReduced = () => {
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+};
+
+/** مرحلهٔ ۲ فقط وقتی مجاز است که اعلان پشتیبانی شود، هنوز تصمیمی گرفته نشده و قبلاً هم نپرسیده باشیم */
+export function shouldAskNotifications(): boolean {
+  try {
+    if (localStorage.getItem(NOTIF_ASKED_KEY) === "1") return false;
+  } catch {
+    /* ignore */
+  }
+  return notifySupported() && getNotifyPermission() === "default";
+}
 
 const nextFrame = () =>
   new Promise<void>((resolve) => {
@@ -23,11 +53,17 @@ const nextFrame = () =>
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
-export default function LanguageOnboarding({ onDone }: Props) {
+export default function LanguageOnboarding({ onDone, onEnableNotifications }: Props) {
   const { setLang } = useI18n();
   const [phase, setPhase] = useState<Phase>("choose");
-  const [mascotState, setMascotState] = useState<"idle" | "done">("idle");
+  const [mascotState, setMascotState] = useState<"idle" | "waiting" | "done">("idle");
   const [flavor, setFlavor] = useState<Lang>("fa");
+  // آیا این بار مرحلهٔ ۲ (اعلان‌ها) نمایش داده شد؟
+  const [askedNotif, setAskedNotif] = useState(false);
+  // متن مرحلهٔ ۲ بعد از محو شدن متن مرحلهٔ ۱ ظاهر می‌شود
+  const [textIn, setTextIn] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const flyRef = useRef<HTMLDivElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
@@ -36,6 +72,7 @@ export default function LanguageOnboarding({ onDone }: Props) {
   const timersRef = useRef<number[]>([]);
   const phaseRef = useRef<Phase>("choose");
   phaseRef.current = phase;
+  const busyRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -51,13 +88,7 @@ export default function LanguageOnboarding({ onDone }: Props) {
   }, [onDone]);
 
   const runFlight = useCallback(async () => {
-    const reduce = (() => {
-      try {
-        return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      } catch {
-        return false;
-      }
-    })();
+    const reduce = prefersReduced();
 
     // بعد از اعمال زبان/جهت جدید، دو فریم صبر کن تا چیدمان تازه (مسکات هدر در سمت راست/چپ) جا بیفتد
     await nextFrame();
@@ -163,37 +194,93 @@ export default function LanguageOnboarding({ onDone }: Props) {
     finish();
   }, [finish]);
 
+  /** شروع پرواز بعد از تأخیر کوتاه حالت مسکات (در reduced-motion کوتاه می‌شود) */
+  const scheduleFlight = useCallback(
+    (delay: number) => {
+      const timer = window.setTimeout(() => {
+        void runFlight();
+      }, prefersReduced() ? REDUCED_MS : delay);
+      timersRef.current.push(timer);
+    },
+    [runFlight],
+  );
+
   const choose = useCallback(
     (lang: Lang) => {
       if (phaseRef.current !== "choose") return;
       setFlavor(lang);
-      setPhase("celebrate");
-      setMascotState("done");
+      // زبان و جهت سند فوراً اعمال و ذخیره می‌شوند تا مرحلهٔ ۲ هم به زبان تازه نمایش داده شود
       setLang(lang, { markChosen: true });
 
-      const reduce = (() => {
+      if (shouldAskNotifications()) {
         try {
-          return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          localStorage.setItem(NOTIF_ASKED_KEY, "1");
         } catch {
-          return false;
+          /* ignore */
         }
-      })();
-      const timer = window.setTimeout(() => {
-        void runFlight();
-      }, reduce ? REDUCED_MS : CELEBRATE_MS);
-      timersRef.current.push(timer);
+        setMascotState("waiting");
+        setAskedNotif(true);
+        setPhase("notif");
+        setTextIn(false);
+        const swapTimer = window.setTimeout(() => setTextIn(true), prefersReduced() ? 0 : TEXT_SWAP_MS);
+        timersRef.current.push(swapTimer);
+        return;
+      }
+
+      setPhase("celebrate");
+      setMascotState("done");
+      scheduleFlight(CELEBRATE_MS);
     },
-    [runFlight, setLang],
+    [scheduleFlight, setLang],
   );
+
+  const enableNotifications = useCallback(async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setNotice(null);
+    let result: OnboardingNotifResult = "error";
+    try {
+      result = await onEnableNotifications();
+    } catch {
+      result = "error";
+    }
+    if (result === "granted") {
+      // busyRef عمداً true می‌ماند تا در فاصلهٔ جشن تا پرواز دکمهٔ دیگری زده نشود
+      setMascotState("done");
+      scheduleFlight(NOTIF_ENABLE_MS);
+      return;
+    }
+    // رد شدن یا خطا: اپ قفل نمی‌شود؛ پیام کوتاه و ادامهٔ پرواز
+    setNotice(t(result === "denied" ? "onb.notifDenied" : "onb.notifFailed"));
+    scheduleFlight(NOTIF_NOTICE_MS);
+  }, [onEnableNotifications, scheduleFlight]);
+
+  const skipNotifications = useCallback(() => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setNotice(null);
+    setMascotState("idle");
+    scheduleFlight(NOTIF_SKIP_MS);
+  }, [scheduleFlight]);
+
+  // بعد از ورود به مرحلهٔ ۲ (یا پایان آن) متن مرحلهٔ ۲ می‌ماند تا لحظهٔ پرواز
+  const inStep2 = askedNotif && (phase === "notif" || phase === "celebrate" || phase === "fly");
+  const showStep2Text = inStep2 && textIn;
+  const leavingStep1 = phase === "notif" && !textIn;
+  const showStep1Text = !inStep2;
+  const showStep2Buttons = phase === "notif" && textIn;
 
   return (
     <div
       data-lang-onboarding
       data-onboarding-phase={phase}
+      data-onb-step={showStep2Text || leavingStep1 ? "2" : "1"}
       data-chosen-lang={flavor}
       role="dialog"
       aria-modal="true"
-      aria-label={t("onb.aria")}
+      aria-label={showStep2Text ? t("onb.notifAria") : t("onb.aria")}
       className="fixed inset-0 z-[120] flex flex-col items-center justify-center overflow-hidden bg-black text-white"
       style={{
         paddingTop: "calc(var(--sat) + 16px)",
@@ -227,46 +314,111 @@ export default function LanguageOnboarding({ onDone }: Props) {
           paddingBottom: "calc(var(--sab) + max(24px, 7vh))",
         }}
       >
-        <div className="pointer-events-auto px-6 text-center">
-          <h1 className="flex items-center justify-center gap-3 text-[30px] font-extrabold leading-tight">
-            <span dir="rtl">{t("onb.titleFa")}</span>
-            <span className="text-white/25">·</span>
-            <span dir="ltr" className="tracking-tight">
-              {t("onb.titleEn")}
-            </span>
-          </h1>
-          <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-white/55">
-            <span dir="rtl">{t("onb.subFa")}</span>
-            <span className="text-white/20">·</span>
-            <span dir="ltr">{t("onb.subEn")}</span>
-          </p>
+        <div className="pointer-events-auto w-full px-6 text-center">
+          {showStep2Text && (
+            <div data-onb-step-content="2" className="onb-step-in">
+              <h1 className="text-[28px] font-extrabold leading-tight">{t("onb.notifTitle")}</h1>
+              <p className="mx-auto mt-2.5 max-w-[19rem] text-[15px] leading-6 text-white/65">
+                {t("onb.notifDesc")}
+              </p>
+            </div>
+          )}
+          {(showStep1Text || leavingStep1) && (
+            <div
+              data-onb-step-content="1"
+              className={leavingStep1 ? "onb-step-out" : undefined}
+            >
+              <h1 className="flex items-center justify-center gap-3 text-[30px] font-extrabold leading-tight">
+                <span dir="rtl">{t("onb.titleFa")}</span>
+                <span className="text-white/25">·</span>
+                <span dir="ltr" className="tracking-tight">
+                  {t("onb.titleEn")}
+                </span>
+              </h1>
+              <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-white/55">
+                <span dir="rtl">{t("onb.subFa")}</span>
+                <span className="text-white/20">·</span>
+                <span dir="ltr">{t("onb.subEn")}</span>
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="pointer-events-auto w-full max-w-xs px-6">
-          <div className="flex flex-col gap-3">
-            <button
-              type="button"
-              data-lang-option="fa"
-              onClick={() => choose("fa")}
-              disabled={phase !== "choose"}
-              className="flex h-16 w-full items-center justify-center rounded-[26px] bg-[#f8a01c] text-black shadow-[0_18px_40px_-20px_rgba(248,160,28,0.9)] transition active:scale-[0.97] disabled:opacity-90"
+          {showStep2Text && phase !== "fly" && (
+            <div
+              data-onb-dots
+              role="status"
+              aria-label={t("onb.stepOf", { n: 2 })}
+              className="mb-5 flex items-center justify-center gap-2"
             >
-              <span dir="rtl" className="text-xl font-extrabold">
-                {t("onb.fa")}
-              </span>
-            </button>
-            <button
-              type="button"
-              data-lang-option="en"
-              onClick={() => choose("en")}
-              disabled={phase !== "choose"}
-              className="flex h-16 w-full items-center justify-center rounded-[26px] border border-white/15 bg-white/[0.07] text-white transition active:scale-[0.97] disabled:opacity-90"
-            >
-              <span dir="ltr" className="text-xl font-extrabold tracking-tight">
-                {t("onb.en")}
-              </span>
-            </button>
-          </div>
+              <span data-onb-dot="1" className="h-1.5 w-5 rounded-full bg-[#f8a01c]/85" />
+              <span
+                data-onb-dot="2"
+                className="onb-dot-active h-1.5 w-7 rounded-full bg-[#f8a01c]"
+              />
+            </div>
+          )}
+
+          {phase === "choose" && (
+            <div className="flex flex-col gap-3">
+              <button
+                type="button"
+                data-lang-option="fa"
+                onClick={() => choose("fa")}
+                disabled={phase !== "choose"}
+                className="flex h-16 w-full items-center justify-center rounded-[26px] bg-[#f8a01c] text-black shadow-[0_18px_40px_-20px_rgba(248,160,28,0.9)] transition active:scale-[0.97] disabled:opacity-90"
+              >
+                <span dir="rtl" className="text-xl font-extrabold">
+                  {t("onb.fa")}
+                </span>
+              </button>
+              <button
+                type="button"
+                data-lang-option="en"
+                onClick={() => choose("en")}
+                disabled={phase !== "choose"}
+                className="flex h-16 w-full items-center justify-center rounded-[26px] border border-white/15 bg-white/[0.07] text-white transition active:scale-[0.97] disabled:opacity-90"
+              >
+                <span dir="ltr" className="text-xl font-extrabold tracking-tight">
+                  {t("onb.en")}
+                </span>
+              </button>
+            </div>
+          )}
+
+          {showStep2Buttons && (
+            <div data-onb-step-buttons="2" className="onb-step-in flex flex-col gap-3">
+              <button
+                type="button"
+                data-notif-enable
+                onClick={() => void enableNotifications()}
+                disabled={busy}
+                className="flex h-16 w-full items-center justify-center gap-2 rounded-[26px] bg-[#f8a01c] px-4 text-black shadow-[0_18px_40px_-20px_rgba(248,160,28,0.9)] transition active:scale-[0.97] disabled:opacity-80"
+              >
+                <Bell size={22} strokeWidth={2.5} className="shrink-0" />
+                <span className="text-[19px] font-extrabold leading-tight">{t("onb.notifEnable")}</span>
+              </button>
+              <button
+                type="button"
+                data-notif-skip
+                onClick={skipNotifications}
+                disabled={busy}
+                className="flex h-14 w-full items-center justify-center rounded-[26px] border border-white/10 bg-white/[0.04] text-base font-bold text-white/70 transition active:scale-[0.97] disabled:opacity-60"
+              >
+                {t("onb.notifSkip")}
+              </button>
+              {notice && (
+                <p
+                  role="status"
+                  data-onb-notice
+                  className="onb-step-in mt-1 text-center text-xs leading-5 text-white/60"
+                >
+                  {notice}
+                </p>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -283,9 +435,22 @@ export default function LanguageOnboarding({ onDone }: Props) {
           willChange: "transform",
         }}
       >
-        <div className={phase === "choose" ? "onb-float" : undefined}>
-          <Mascot size={MASCOT_SIZE} state={mascotState} mood="happy" follow />
+        <div className={phase === "notif" ? "onb-hop" : undefined}>
+          <div className={phase === "choose" || phase === "notif" ? "onb-float" : undefined}>
+            <Mascot size={MASCOT_SIZE} state={mascotState} mood="happy" follow />
+          </div>
         </div>
+
+        {/* نشان زنگ کهربایی پالس‌دار کنار مسکات در مرحلهٔ ۲ */}
+        {phase === "notif" && (
+          <div
+            data-onb-bell
+            aria-hidden
+            className="onb-bell-pulse pointer-events-none absolute -top-1 end-0 z-30 grid size-14 place-items-center rounded-full bg-[#f8a01c] text-black shadow-[0_10px_30px_-8px_rgba(248,160,28,0.9)]"
+          >
+            <Bell size={26} strokeWidth={2.5} />
+          </div>
+        )}
       </div>
     </div>
   );

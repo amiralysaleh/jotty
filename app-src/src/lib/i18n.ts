@@ -558,6 +558,16 @@ const FA = {
   "onb.fa": "فارسی",
   "onb.en": "English",
   "onb.aria": "انتخاب زبان / Choose your language",
+
+  // مرحلهٔ ۲ آنبردینگ: درخواست دسترسی اعلان‌ها
+  "onb.notifTitle": "یادآورهات سر وقت برسن؟",
+  "onb.notifDesc": "با فعال‌سازی اعلان‌ها، حتی وقتی Jotty کاملاً بسته‌ست یادآورت می‌رسه.",
+  "onb.notifEnable": "فعال‌سازی اعلان‌ها",
+  "onb.notifSkip": "فعلاً نه",
+  "onb.notifDenied": "اجازهٔ اعلان داده نشد؛ هر وقت خواستی از تنظیمات روشنش کن.",
+  "onb.notifFailed": "اعلان‌ها الان فعال نشد؛ بعداً از تنظیمات امتحان کن.",
+  "onb.notifAria": "فعال‌سازی اعلان‌ها",
+  "onb.stepOf": "مرحلهٔ {n} از ۲",
 } as const;
 
 export type I18nKey = keyof typeof FA;
@@ -1033,6 +1043,15 @@ const EN: Record<I18nKey, string> = {
   "onb.fa": "فارسی",
   "onb.en": "English",
   "onb.aria": "انتخاب زبان / Choose your language",
+
+  "onb.notifTitle": "Want timely reminders?",
+  "onb.notifDesc": "Enable notifications so reminders reach you even when Jotty is closed.",
+  "onb.notifEnable": "Enable notifications",
+  "onb.notifSkip": "Not now",
+  "onb.notifDenied": "Notification permission wasn’t granted — you can turn it on later in Settings.",
+  "onb.notifFailed": "Couldn’t enable notifications right now — try again later in Settings.",
+  "onb.notifAria": "Enable notifications",
+  "onb.stepOf": "Step {n} of 2",
 };
 
 const DICTS: Record<Lang, Record<I18nKey, string>> = { fa: FA, en: EN };

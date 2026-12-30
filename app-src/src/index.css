@@ -296,6 +296,87 @@ html[dir="ltr"] .slide {
 .onb-pop-in {
   animation: onb-pop-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
+/* ---------- آنبردینگ مرحلهٔ ۲: تغییر متن، جهش مسکات و زنگ کهربایی ---------- */
+@keyframes onb-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.onb-step-in {
+  animation: onb-step-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes onb-step-out {
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+.onb-step-out {
+  animation: onb-step-out 0.16s ease-in both;
+}
+@keyframes onb-hop {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  35% {
+    transform: translateY(-16px) scale(1.04);
+  }
+  62% {
+    transform: translateY(-4px) scale(0.99);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+.onb-hop {
+  animation: onb-hop 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes onb-bell-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(248, 160, 28, 0.55), 0 10px 30px -8px rgba(248, 160, 28, 0.9);
+    transform: scale(1);
+  }
+  70% {
+    box-shadow: 0 0 0 16px rgba(248, 160, 28, 0), 0 10px 30px -8px rgba(248, 160, 28, 0.9);
+    transform: scale(1.06);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(248, 160, 28, 0), 0 10px 30px -8px rgba(248, 160, 28, 0.9);
+    transform: scale(1);
+  }
+}
+.onb-bell-pulse {
+  animation: onb-bell-pulse 1.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+@keyframes onb-dot-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(248, 160, 28, 0.5);
+  }
+  50% {
+    box-shadow: 0 0 10px 2px rgba(248, 160, 28, 0.55);
+  }
+}
+.onb-dot-active {
+  animation: onb-dot-glow 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .onb-step-in,
+  .onb-step-out,
+  .onb-hop,
+  .onb-bell-pulse,
+  .onb-dot-active,
+  .onb-float,
+  .onb-halo {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
 
 @keyframes wave {
   from {

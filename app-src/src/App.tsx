@@ -9,7 +9,7 @@ import Reminders from "./screens/Reminders";
 import SettingsSheet from "./components/SettingsSheet";
 import InstallGuide from "./components/InstallGuide";
 import ModelDownloadModal from "./components/ModelDownloadModal";
-import LanguageOnboarding from "./components/LanguageOnboarding";
+import LanguageOnboarding, { type OnboardingNotifResult } from "./components/LanguageOnboarding";
 import TabBar, { type Tab } from "./components/TabBar";
 import { hasChosenLanguage, t, useI18n } from "./lib/i18n";
 import {
@@ -27,8 +27,8 @@ import {
 import { decodeAudioFile, encodeWav } from "./lib/recorder";
 import { applyCommands } from "./lib/punctuation";
 import { wordsToText } from "./lib/dictation";
-import { addNotifiedKey, getNotifiedKeys, showSystemNotification } from "./lib/notify";
-import { remindersFromNotes, syncReminders } from "./lib/push";
+import { addNotifiedKey, getNotifiedKeys, requestNotifyPermission, showSystemNotification } from "./lib/notify";
+import { remindersFromNotes, subscribeBackgroundPush, syncReminders } from "./lib/push";
 import {
   initAnalytics,
   setAnalyticsEnabled,
@@ -626,6 +626,31 @@ export default function App() {
     setDlModal(null);
   }, []);
 
+  /* فعال‌سازی اعلان‌ها از مرحلهٔ ۲ آنبردینگ: درخواست مجوز → ذخیرهٔ تنظیم → اشتراک Web Push → همگام‌سازی یادآورها.
+     هیچ‌وقت throw نمی‌کند تا آنبردینگ قفل نشود. */
+  const enableNotificationsFromOnboarding = useCallback(async (): Promise<OnboardingNotifResult> => {
+    let perm: Awaited<ReturnType<typeof requestNotifyPermission>> = "unsupported";
+    try {
+      perm = await requestNotifyPermission();
+    } catch {
+      return "error";
+    }
+    if (perm === "unsupported") return "error";
+    if (perm !== "granted") return "denied";
+    patchSettings({ notificationsEnabled: true });
+    try {
+      const res = await subscribeBackgroundPush();
+      if (res.ok) {
+        trackEvent("push_enabled");
+        const st = stateRef.current;
+        if (st) await syncReminders(remindersFromNotes(st.notes, getNotifiedKeys()), true);
+      }
+    } catch {
+      /* آفلاین/خطای سرور — اعلان محلی با مجوز گرفته‌شده کار می‌کند */
+    }
+    return "granted";
+  }, [patchSettings]);
+
   // میان‌بر «یادداشت صوتی جدید» از منوی اپ نصب‌شده (‎?new=voice) و بازکردن یادداشت از اعلان (‎?open=id)
   useEffect(() => {
     if (!bootDone || !langReady) return;
@@ -1151,7 +1176,12 @@ export default function App() {
       </main>
 
       {/* صفحهٔ انتخاب زبان در اولین اجرای نسخهٔ نصب‌شده — تا پایان پرواز مسکات روی همه‌چیز است */}
-      {!langReady && <LanguageOnboarding onDone={() => setLangReady(true)} />}
+      {!langReady && (
+        <LanguageOnboarding
+          onDone={() => setLangReady(true)}
+          onEnableNotifications={enableNotificationsFromOnboarding}
+        />
+      )}
     </div>
   );
 }

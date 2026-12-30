@@ -3,6 +3,40 @@
 
 import { t } from "./i18n";
 
+/** اگر قید raw (echoCancellation/noiseSuppression/autoGainControl) روی این دستگاه رد شد، اینجا کش می‌شود */
+const RAW_UNSUPPORTED_KEY = "jotty:mic-raw-unsupported";
+const RAW_AUDIO_CONSTRAINTS: MediaTrackConstraints = {
+  echoCancellation: false,
+  noiseSuppression: false,
+  autoGainControl: false,
+};
+
+/** iOS (iPhone/iPad/iPod یا Mac با لمس) و WebKit/Safari — جایی که getUserMedia مجدد وسط ضبط می‌تواند پنجرهٔ اجازه باز کند */
+export function isIOSOrWebKit(): boolean {
+  if (typeof navigator === "undefined") return false;
+  const ua = navigator.userAgent || "";
+  if (/iPhone|iPad|iPod/i.test(ua)) return true;
+  if (/Macintosh/i.test(ua) && (navigator.maxTouchPoints || 0) > 1) return true;
+  // سافاری دسکتاپ (WebKit) — نه کروم/فایرفاکس/اج/اپرا و نه اندروید
+  return /Safari/i.test(ua) && !/Chrome|Chromium|CriOS|FxiOS|Edg|OPR|Android/i.test(ua);
+}
+
+function isRawUnsupportedCached(): boolean {
+  try {
+    return localStorage.getItem(RAW_UNSUPPORTED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberRawUnsupported() {
+  try {
+    localStorage.setItem(RAW_UNSUPPORTED_KEY, "1");
+  } catch {
+    /* ignore */
+  }
+}
+
 const WORKLET_CODE = `
 class Pcm16kProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -122,6 +156,7 @@ export class MicRecorder {
   private samples = 0;
   private switching = false;
   private startedRaw = true;
+  private webkit = false;
   private workletUrl: string | null = null;
   private workletAdded = false;
   private forceScriptProcessor = false;
@@ -139,19 +174,30 @@ export class MicRecorder {
     this.samples = 0;
     this.peak = 0;
     this.switching = false;
-    this.startedRaw = true;
+    this.webkit = isIOSOrWebKit();
+    this.startedRaw = false;
     let stream: MediaStream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-      });
-    } catch {
+    if (this.webkit || isRawUnsupportedCached()) {
+      // iOS/WebKit (یا دستگاهی که قبلاً قید raw را رد کرده): تک‌درخواست سازگار، بدون تلاش اول محکوم‌به‌شکست
       try {
         stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        this.startedRaw = false;
-      } catch (err2) {
+      } catch (err) {
         this.active = false;
-        throw new Error(micErrorMessage(err2));
+        throw new Error(micErrorMessage(err));
+      }
+    } else {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: RAW_AUDIO_CONSTRAINTS });
+        this.startedRaw = true;
+      } catch {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          // قید raw روی این دستگاه رد شد؛ دفعه‌های بعد مستقیم { audio: true }
+          rememberRawUnsupported();
+        } catch (err2) {
+          this.active = false;
+          throw new Error(micErrorMessage(err2));
+        }
       }
     }
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -228,7 +274,15 @@ export class MicRecorder {
     this.onLevel(level);
 
     // اگر ۲ ثانیهٔ اول با میکروفون «خام» تقریباً سکوت بود، با پردازش پیش‌فرض مرورگر دوباره باز می‌شود
-    if (this.autoFallback && this.raw && !this.switching && this.samples >= 32000 && this.peak < 0.001) {
+    // (روی iOS/WebKit هرگز: getUserMedia دوباره وسط ضبط می‌تواند پنجرهٔ اجازه را باز کند)
+    if (
+      this.autoFallback &&
+      this.raw &&
+      !this.switching &&
+      !this.webkit &&
+      this.samples >= 32000 &&
+      this.peak < 0.001
+    ) {
       this.switching = true;
       void this.restartProcessed();
     }
@@ -236,6 +290,7 @@ export class MicRecorder {
   }
 
   private async restartProcessed() {
+    if (this.webkit) return;
     try {
       try {
         this.source?.disconnect();
