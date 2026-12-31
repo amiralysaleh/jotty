@@ -94,7 +94,11 @@ export default function LanguageOnboarding({ onDone, onEnableNotifications }: Pr
     await nextFrame();
     await nextFrame();
 
-    const target = document.querySelector("[data-header-mascot]") as HTMLElement | null;
+    // در تبلت/دسکتاپ مسکاتِ قابل مشاهده در سایدبار مقصد است و روی موبایل مسکات هدر Home
+    const anchors = Array.from(
+      document.querySelectorAll<HTMLElement>("[data-mascot-anchor='header'], [data-header-mascot]"),
+    );
+    const target = anchors.find((el) => el.getClientRects().length > 0) || anchors[0] || null;
     const fly = flyRef.current;
     const bg = bgRef.current;
     const content = contentRef.current;

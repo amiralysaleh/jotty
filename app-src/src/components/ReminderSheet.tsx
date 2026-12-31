@@ -48,7 +48,7 @@ export default function ReminderSheet({ body = "", initialAt, onSave, onClose }:
 
   return (
     <Sheet label={t("reminderSheet.label")} onClose={onClose}>
-      <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-white/15" />
+      <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-white/15 md:hidden" />
       <h2 className="text-lg font-extrabold text-white">{t("reminderSheet.title")}</h2>
       <p className="mt-1 text-xs leading-5 text-white/65">
         {t("reminderSheet.desc")}

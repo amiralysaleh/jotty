@@ -64,7 +64,7 @@ function TaskSheet({
 
   return (
     <Sheet label={t("todo.sheetLabel")} onClose={onClose}>
-      <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-white/15" />
+      <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-white/15 md:hidden" />
       <h2 className="text-lg font-extrabold">{t("todo.sheetTitle")}</h2>
 
       <input
@@ -225,12 +225,13 @@ export default function Todo({
   return (
     <div className="relative flex h-full min-h-0 flex-col">
       <div className="safe-px flex-none" style={{ paddingTop: "calc(var(--sat) + 14px)" }}>
+        <div className="mx-auto w-full max-w-4xl">
         <header className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-extrabold">{t("todo.title")}</h1>
+            <h1 className="text-2xl font-extrabold md:text-3xl">{t("todo.title")}</h1>
             <p className="text-xs text-white/45">{t("todo.pendingCount", { n: num(pendingCount) })}</p>
           </div>
-          <button onClick={onSettings} className="btn-round bg-[#171717]" aria-label={t("common.settings")}>
+          <button onClick={onSettings} className="btn-round bg-[#171717] md:hover:bg-[#222] md:hidden" aria-label={t("common.settings")}>
             <Settings2 size={20} />
           </button>
         </header>
@@ -254,14 +255,16 @@ export default function Todo({
             type="button"
             onClick={onQuickRecord}
             aria-label={t("todo.recordAria")}
-            className="btn-round bg-white/10 text-white"
+            className="btn-round bg-white/10 text-white hover:bg-white/15"
           >
             <Mic size={20} />
           </button>
         </form>
+        </div>
       </div>
 
       <div data-scroll="todo" className="no-scrollbar scroll-y scroll-fill safe-px pt-5 pb-12">
+        <div className="mx-auto w-full max-w-4xl lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-6">
         <section className="mt-5 first:mt-0">
           <h2 className="mb-2 flex items-center gap-2 text-xs font-medium text-white/45">
             <ListChecks size={14} />
@@ -374,7 +377,7 @@ export default function Todo({
           </ul>
         </section>
 
-        <section className="mt-5">
+        <section className="mt-5 lg:mt-0">
           <button
             type="button"
             onClick={() => setShowDone((v) => !v)}
@@ -460,6 +463,7 @@ export default function Todo({
             </ul>
           )}
         </section>
+        </div>
       </div>
 
       {sheetTask && (

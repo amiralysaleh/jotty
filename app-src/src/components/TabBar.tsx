@@ -23,7 +23,7 @@ export default function TabBar({ tab, onChange, taskBadge = 0, reminderBadge = 0
     <nav
       aria-label={t("tab.aria")}
       data-tabbar="true"
-      className="tabbar relative z-30 flex flex-none items-stretch justify-around border-t border-white/10 bg-[#0d0d0d]"
+      className="tabbar relative z-30 flex flex-none items-stretch justify-around border-t border-white/10 bg-[#0d0d0d] md:hidden"
       style={{ paddingBottom: "var(--sab)" }}
     >
       {ITEMS.map(({ id, labelKey, icon: Icon }) => {

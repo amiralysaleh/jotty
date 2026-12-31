@@ -11,6 +11,7 @@ import InstallGuide from "./components/InstallGuide";
 import ModelDownloadModal from "./components/ModelDownloadModal";
 import LanguageOnboarding, { type OnboardingNotifResult } from "./components/LanguageOnboarding";
 import TabBar, { type Tab } from "./components/TabBar";
+import Sidebar from "./components/Sidebar";
 import { hasChosenLanguage, t, useI18n } from "./lib/i18n";
 import {
   COLOR_CYCLE,
@@ -810,6 +811,7 @@ export default function App() {
     if (!st) return;
     const n = newNote({ color: COLOR_CYCLE[st.notes.length % COLOR_CYCLE.length] });
     setState((prev) => (prev ? { ...prev, notes: [n, ...prev.notes] } : prev));
+    setTab("notes");
     setFresh(true);
     setOpenId(n.id);
     trackEvent("note_created");
@@ -823,6 +825,79 @@ export default function App() {
     }
     setOpenId(null);
   }, [openId]);
+
+  /* ---------------- میان‌برهای کیبورد دسکتاپ ---------------- */
+
+  // آیا لایهٔ شیت/مودال (Portal) باز است؟ (Sheetها و ModelDownloadModal خودشان Escape را می‌بندند)
+  const hasOpenSheet = () => {
+    const root = document.getElementById("overlay-root");
+    return !!root && root.childElementCount > 0;
+  };
+
+  useEffect(() => {
+    const isEditable = (target: EventTarget | null) => {
+      const el = target as HTMLElement | null;
+      if (!el || !el.tagName) return false;
+      return (
+        el.tagName === "INPUT" ||
+        el.tagName === "TEXTAREA" ||
+        el.tagName === "SELECT" ||
+        el.isContentEditable === true
+      );
+    };
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing) return;
+      const editable = isEditable(e.target);
+      const mod = e.metaKey || e.ctrlKey;
+
+      // Ctrl/Cmd + K → فوکوس روی جست‌وجوی تب یادداشت‌ها
+      if (mod && !e.altKey && (e.key === "k" || e.key === "K")) {
+        if (editable) return;
+        e.preventDefault();
+        if (recorder || hasOpenSheet()) return;
+        if (tab !== "notes") {
+          setOpenId(null);
+          setTab("notes");
+        }
+        window.setTimeout(() => {
+          const input = document.querySelector<HTMLInputElement>("[data-note-search]");
+          input?.focus();
+          input?.select?.();
+        }, 60);
+        return;
+      }
+
+      if (mod || e.altKey) return;
+      if (editable) return;
+
+      if (e.key === "Escape") {
+        if (recorder || hasOpenSheet()) return; // ضبط‌گیر و شیت‌ها خودشان Escape را مدیریت می‌کنند
+        if (openId) {
+          e.preventDefault();
+          backFromEditor();
+        }
+        return;
+      }
+
+      if (e.key === "1" || e.key === "2" || e.key === "3") {
+        if (recorder || hasOpenSheet()) return;
+        e.preventDefault();
+        if (openId) backFromEditor();
+        setTab(e.key === "1" ? "notes" : e.key === "2" ? "todo" : "reminders");
+        return;
+      }
+
+      if ((e.key === "n" || e.key === "N") && !e.shiftKey) {
+        if (recorder || hasOpenSheet()) return;
+        e.preventDefault();
+        typeNote();
+      }
+    };
+
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [tab, recorder, openId, backFromEditor, typeNote]);
 
   const removeOpen = useCallback(() => {
     const st = stateRef.current;
@@ -952,88 +1027,108 @@ export default function App() {
   }
 
   const modalPack = dlModal ? getPack(dlModal.packId) : undefined;
+  // نمای دوپنلی (split-view) فقط روی دسکتاپ (lg+) و در تب یادداشت‌ها: لیست کنار ویرایشگر
+  const splitOpen = !!openNote && tab === "notes";
 
   return (
-    <div className={`app-shell flex items-center justify-center sm:bg-[#eeeeee] sm:p-4 ${kbOpen ? "kb-open" : ""}`}>
-      <main className="relative flex h-full w-full flex-col overflow-hidden bg-black text-white sm:h-[min(880px,100%)] sm:w-[400px] sm:rounded-[52px] sm:border-[10px] sm:border-[#111] sm:shadow-2xl">
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          <div className="relative min-h-0 flex-1">
-            {tab === "notes" && (
-              <Home
-                notes={state.notes}
-                todoCount={pendingTaskCount}
-                reminderCount={activeReminderCount}
-                onGoTab={setTab}
-                onUpdate={updateNote}
-                onDelete={deleteNote}
-                onRecord={() => void beginRecord()}
-                onType={typeNote}
-                onSettings={() => setSettingsOpen(true)}
-                onOpen={(id) => {
-                  setFresh(false);
-                  setOpenId(id);
-                }}
-                toast={(t) => toast(t)}
-              />
-            )}
+    <div className={`app-shell flex items-center justify-center bg-black sm:bg-[#eeeeee] sm:p-4 md:bg-black md:p-0 ${kbOpen ? "kb-open" : ""}`}>
+      <main className="relative flex h-full w-full flex-col overflow-hidden bg-black text-white sm:h-[min(880px,100%)] sm:w-[400px] sm:rounded-[52px] sm:border-[10px] sm:border-[#111] sm:shadow-2xl md:h-full md:w-full md:flex-row md:rounded-none md:border-0 md:shadow-none">
+        <Sidebar
+          tab={tab}
+          onChange={setTab}
+          taskBadge={pendingTaskCount}
+          reminderBadge={activeReminderCount}
+          onRecord={() => void beginRecord()}
+          onType={typeNote}
+          onSettings={() => setSettingsOpen(true)}
+        />
+        <div className="relative flex min-h-0 min-w-0 flex-1">
+          <div
+            className={`relative flex min-h-0 min-w-0 flex-1 flex-col ${
+              splitOpen ? "lg:w-[340px] lg:flex-none lg:border-e lg:border-[#1f1f1f] xl:w-[400px]" : ""
+            }`}
+          >
+            <div className="relative min-h-0 flex-1">
+              {tab === "notes" && (
+                <Home
+                  notes={state.notes}
+                  todoCount={pendingTaskCount}
+                  reminderCount={activeReminderCount}
+                  selectedId={openNote?.id ?? null}
+                  split={splitOpen}
+                  onGoTab={setTab}
+                  onUpdate={updateNote}
+                  onDelete={deleteNote}
+                  onRecord={() => void beginRecord()}
+                  onType={typeNote}
+                  onSettings={() => setSettingsOpen(true)}
+                  onOpen={(id) => {
+                    setFresh(false);
+                    setOpenId(id);
+                  }}
+                  toast={(t) => toast(t)}
+                />
+              )}
 
-            {tab === "todo" && (
-              <Todo
-                tasks={state.tasks}
-                notes={state.notes}
-                onAddTask={addTask}
-                onUpdateTask={updateTask}
-                onDeleteTask={deleteTask}
-                onUpdateNote={updateNote}
-                onOpenNote={(id) => {
-                  setFresh(false);
-                  setOpenId(id);
-                }}
-                onQuickRecord={() => void beginRecord(undefined, true)}
-                onSettings={() => setSettingsOpen(true)}
-                toast={(t) => toast(t)}
-              />
-            )}
+              {tab === "todo" && (
+                <Todo
+                  tasks={state.tasks}
+                  notes={state.notes}
+                  onAddTask={addTask}
+                  onUpdateTask={updateTask}
+                  onDeleteTask={deleteTask}
+                  onUpdateNote={updateNote}
+                  onOpenNote={(id) => {
+                    setFresh(false);
+                    setOpenId(id);
+                  }}
+                  onQuickRecord={() => void beginRecord(undefined, true)}
+                  onSettings={() => setSettingsOpen(true)}
+                  toast={(t) => toast(t)}
+                />
+              )}
 
-            {tab === "reminders" && (
-              <Reminders
-                notes={state.notes}
-                onAddReminder={addReminder}
-                onUpdateNote={updateNote}
-                onOpenNote={(id) => {
-                  setFresh(false);
-                  setOpenId(id);
-                }}
-                onSettings={() => setSettingsOpen(true)}
-                toast={(t) => toast(t)}
+              {tab === "reminders" && (
+                <Reminders
+                  notes={state.notes}
+                  onAddReminder={addReminder}
+                  onUpdateNote={updateNote}
+                  onOpenNote={(id) => {
+                    setFresh(false);
+                    setOpenId(id);
+                  }}
+                  onSettings={() => setSettingsOpen(true)}
+                  toast={(t) => toast(t)}
+                />
+              )}
+            </div>
+
+            {/* TabBar فقط در نمای تب‌های اصلی (یادداشت‌ها/کارها/یادآورها) رندر می‌شود؛
+                در ویرایشگر و ضبط‌گیر نه — و هنگام باز بودن کیبورد هم با CSS مخفی می‌شود. */}
+            {!openNote && !recorder && (
+              <TabBar
+                tab={tab}
+                onChange={setTab}
+                taskBadge={pendingTaskCount}
+                reminderBadge={overdueReminderCount}
               />
             )}
           </div>
 
-          {/* TabBar فقط در نمای تب‌های اصلی (یادداشت‌ها/کارها/یادآورها) رندر می‌شود؛
-              در ویرایشگر و ضبط‌گیر نه — و هنگام باز بودن کیبورد هم با CSS مخفی می‌شود. */}
-          {!openNote && !recorder && (
-            <TabBar
-              tab={tab}
-              onChange={setTab}
-              taskBadge={pendingTaskCount}
-              reminderBadge={overdueReminderCount}
+          {openNote && (
+            <Editor
+              key={openNote.id}
+              note={openNote}
+              startEditing={fresh}
+              split={splitOpen}
+              onBack={backFromEditor}
+              onDelete={removeOpen}
+              toast={(t) => toast(t)}
+              onUpdate={(p) => updateNote(openNote.id, p)}
+              onDictate={() => void beginRecord(openNote.id)}
             />
           )}
         </div>
-
-        {openNote && (
-          <Editor
-            key={openNote.id}
-            note={openNote}
-            startEditing={fresh}
-            onBack={backFromEditor}
-            onDelete={removeOpen}
-            toast={(t) => toast(t)}
-            onUpdate={(p) => updateNote(openNote.id, p)}
-            onDictate={() => void beginRecord(openNote.id)}
-          />
-        )}
 
         {recorder && activePack && (
           <Recorder
@@ -1104,7 +1199,7 @@ export default function App() {
           <div
             role="alert"
             aria-label={t("app.bannerAria")}
-            className="pop absolute inset-x-4 z-50 rounded-2xl border border-[#f8a01c]/45 bg-[#1b1b1b] p-3 shadow-2xl"
+            className="pop absolute inset-x-4 z-50 rounded-2xl border border-[#f8a01c]/45 bg-[#1b1b1b] p-3 shadow-2xl md:left-1/2 md:right-auto md:w-[420px] md:max-w-[calc(100%-2rem)] md:-translate-x-1/2"
             style={{ top: "calc(var(--sat) + 12px)" }}
           >
             <div className="flex items-start gap-3">
@@ -1155,7 +1250,7 @@ export default function App() {
         {msg && (
           <div
             role="status"
-            className="pop absolute inset-x-5 z-[60] flex min-h-14 items-center gap-3 rounded-2xl border border-white/10 bg-[#222] px-4 py-2 text-sm text-white shadow-xl"
+            className="pop absolute inset-x-5 z-[60] flex min-h-14 items-center gap-3 rounded-2xl border border-white/10 bg-[#222] px-4 py-2 text-sm text-white shadow-xl md:left-1/2 md:right-auto md:w-[420px] md:max-w-[calc(100%-2rem)] md:-translate-x-1/2"
             style={{ top: banner ? "calc(var(--sat) + 128px)" : "calc(var(--sat) + 12px)" }}
           >
             {msg.celebrate && <Mascot size={52} state="done" mood="happy" />}

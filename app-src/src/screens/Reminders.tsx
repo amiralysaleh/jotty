@@ -204,14 +204,15 @@ export default function Reminders({ notes, onAddReminder, onUpdateNote, onOpenNo
   return (
     <div className="relative flex h-full min-h-0 flex-col">
       <div className="safe-px flex-none" style={{ paddingTop: "calc(var(--sat) + 14px)" }}>
+        <div className="mx-auto w-full max-w-4xl">
         <header className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-extrabold">{t("reminders.title")}</h1>
+            <h1 className="text-2xl font-extrabold md:text-3xl">{t("reminders.title")}</h1>
             <p className="text-xs text-white/45">
               {t("reminders.count", { n: num(list.length), m: num(overdue.length) })}
             </p>
           </div>
-          <button onClick={onSettings} className="btn-round bg-[#171717]" aria-label={t("common.settings")}>
+          <button onClick={onSettings} className="btn-round bg-[#171717] md:hover:bg-[#222] md:hidden" aria-label={t("common.settings")}>
             <Settings2 size={20} />
           </button>
         </header>
@@ -289,9 +290,11 @@ export default function Reminders({ notes, onAddReminder, onUpdateNote, onOpenNo
             </button>
           </div>
         </form>
+        </div>
       </div>
 
       <div data-scroll="reminders" className="no-scrollbar scroll-y scroll-fill safe-px pt-5 pb-12">
+        <div className="mx-auto w-full max-w-4xl">
         {list.length === 0 && (
           <div className="mt-10 flex flex-col items-center text-center">
             <span className="grid size-14 place-items-center rounded-full bg-white/[0.06] text-white/35">
@@ -319,6 +322,7 @@ export default function Reminders({ notes, onAddReminder, onUpdateNote, onOpenNo
           <StickyNote size={13} className="mt-0.5 shrink-0" />
           <span>{t("reminders.footnote")}</span>
         </p>
+        </div>
       </div>
     </div>
   );

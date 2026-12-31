@@ -568,6 +568,10 @@ const FA = {
   "onb.notifFailed": "اعلان‌ها الان فعال نشد؛ بعداً از تنظیمات امتحان کن.",
   "onb.notifAria": "فعال‌سازی اعلان‌ها",
   "onb.stepOf": "مرحلهٔ {n} از ۲",
+
+  // ناوبری کناری تبلت/دسکتاپ
+  "nav.aria": "ناوبری Jotty",
+  "nav.newNote": "یادداشت جدید",
 } as const;
 
 export type I18nKey = keyof typeof FA;
@@ -1052,6 +1056,9 @@ const EN: Record<I18nKey, string> = {
   "onb.notifFailed": "Couldn’t enable notifications right now — try again later in Settings.",
   "onb.notifAria": "Enable notifications",
   "onb.stepOf": "Step {n} of 2",
+
+  "nav.aria": "Jotty navigation",
+  "nav.newNote": "New note",
 };
 
 const DICTS: Record<Lang, Record<I18nKey, string>> = { fa: FA, en: EN };

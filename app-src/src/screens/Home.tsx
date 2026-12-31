@@ -51,6 +51,10 @@ interface Props {
   notes: Note[];
   todoCount: number;
   reminderCount: number;
+  /** یادداشت باز در نمای دوپنلی — کارت متناظر با حلقهٔ کهربایی هایلایت می‌شود */
+  selectedId?: string | null;
+  /** روی lg+ ویرایشگر کنار لیست باز است؛ لیست باریک و تک‌ستونه می‌ماند */
+  split?: boolean;
   onGoTab: (tab: "todo" | "reminders") => void;
   onOpen: (id: string) => void;
   onRecord: () => void;
@@ -193,7 +197,7 @@ function NotchBadge({ note, onClick }: { note: Note; onClick: () => void }) {
         e.stopPropagation();
         onClick();
       }}
-      className="group absolute left-1/2 top-full z-10 mt-[5px] grid size-[54px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black transition active:scale-90"
+      className="group absolute left-1/2 top-full z-10 mt-[5px] grid size-[54px] -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black transition active:scale-90 md:hidden"
     >
       <span className="grid size-[42px] place-items-center rounded-full bg-[#1c1c1c] text-white ring-[6px] ring-black transition group-active:scale-95">
         <Icon size={18} strokeWidth={2.2} />
@@ -297,12 +301,14 @@ function CheckPill({
 function NoteCard({
   note,
   look,
+  selected = false,
   onOpen,
   onUpdate,
   onMenu,
 }: {
   note: Note;
   look: CardLook;
+  selected?: boolean;
   onOpen: () => void;
   onUpdate: (p: Partial<Note>) => void;
   onMenu: () => void;
@@ -328,8 +334,11 @@ function NoteCard({
       data-pinned={pinned ? "true" : "false"}
       data-layout="stack"
       data-kind={kind}
+      data-selected={selected ? "true" : undefined}
       onClick={onOpen}
-      className="relative cursor-pointer overflow-hidden rounded-[32px] text-start transition active:scale-[0.99]"
+      className={`relative cursor-pointer overflow-hidden rounded-[32px] text-start transition duration-200 active:scale-[0.99] md:hover:-translate-y-0.5 md:hover:brightness-[1.035] ${
+        selected ? "outline outline-2 outline-offset-2 outline-[#f8a01c]" : ""
+      }`}
       style={{ background: t2.bg, color: t2.ink, boxShadow: CARD_SHADOW }}
     >
       {/* outline ظریف و لطیف مسکات brain — رندوم در هر بار باز شدن اپ، سرک از گوشه/لبهٔ کارت */}
@@ -353,11 +362,19 @@ function NoteCard({
           </button>
           <span
             data-kind-chip
-            className="mt-1 inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold leading-none"
+            className="mt-1 inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold leading-none md:hidden"
             style={{ background: t2.soft, color: t2.ink }}
           >
             <KindIcon size={11} />
             {t(Kind.labelKey)}
+          </span>
+          <span
+            data-kind-badge={kind}
+            aria-hidden
+            className="mt-0.5 hidden size-9 shrink-0 place-items-center rounded-full md:grid"
+            style={{ background: t2.soft, color: t2.ink }}
+          >
+            <KindIcon size={17} strokeWidth={2.2} />
           </span>
           <button
             type="button"
@@ -367,7 +384,7 @@ function NoteCard({
             }}
             aria-label={t("note.menu")}
             data-card-menu
-            className="-me-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-full transition active:scale-90"
+            className="-me-1 -mt-1 grid size-8 shrink-0 place-items-center rounded-full transition active:scale-90 md:hover:brightness-110"
             style={{ background: t2.soft, color: t2.ink }}
           >
             <MoreHorizontal size={20} />
@@ -456,6 +473,8 @@ export default function Home({
   notes,
   todoCount,
   reminderCount,
+  selectedId = null,
+  split = false,
   onGoTab,
   onOpen,
   onRecord,
@@ -467,6 +486,10 @@ export default function Home({
 }: Props) {
   useI18n();
   const dir = getLang() === "fa" ? "rtl" : "ltr";
+  const isMac = useMemo(() => {
+    if (typeof navigator === "undefined") return false;
+    return /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || "");
+  }, []);
   const [filter, setFilter] = useState<Filter>("all");
   const [q, setQ] = useState("");
   const [typing, setTyping] = useState(false);
@@ -570,38 +593,54 @@ export default function Home({
   return (
     <div className="relative flex h-full min-h-0 flex-col">
       <div className="safe-px flex-none" style={{ paddingTop: "calc(var(--sat) + 14px)" }}>
+        <div className="mx-auto w-full max-w-6xl">
         <header className="flex items-center gap-2">
-          <button onClick={() => setCheer(true)} aria-label={t("home.greetMascot")} data-header-mascot>
+          <button
+            onClick={() => setCheer(true)}
+            aria-label={t("home.greetMascot")}
+            data-header-mascot
+            data-mascot-anchor="header"
+            className="md:hidden"
+          >
             <Mascot size={76} state={mascotState} mood={cheer || (q && shown.length) ? "happy" : "neutral"} follow />
           </button>
           <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-extrabold">{t("home.title")}</h1>
+            <h1 className="text-2xl font-extrabold md:text-3xl">{t("home.title")}</h1>
             <p className="text-xs text-white/45">
               {active.length === 1 ? t("home.notesCountOne") : t("home.notesCount", { n: num(active.length) })}
             </p>
           </div>
-          <button onClick={onSettings} className="btn-round bg-[#171717]" aria-label={t("common.settings")}>
+          <button onClick={onSettings} className="btn-round bg-[#171717] md:hover:bg-[#222] md:hidden" aria-label={t("common.settings")}>
             <Settings2 size={20} />
           </button>
         </header>
 
-        <label className="mt-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-[#171717] px-4 py-3.5 focus-within:border-[#f8a01c]">
+        <label className="mt-4 flex items-center gap-3 rounded-2xl border border-white/10 bg-[#171717] px-4 py-3.5 focus-within:border-[#f8a01c] md:mt-5 md:py-3">
           <Search size={20} className="text-white/50" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             dir="auto"
+            data-note-search
             placeholder={t("home.searchPlaceholder")}
             className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-white/40"
           />
-          {q && (
+          {q ? (
             <button onClick={() => setQ("")} aria-label={t("home.searchClear")}>
               <X size={18} />
             </button>
+          ) : (
+            <kbd
+              data-search-kbd
+              dir="ltr"
+              className="hidden shrink-0 rounded-md border border-white/10 bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-medium text-white/40 md:inline-block"
+            >
+              {isMac ? "⌘K" : "Ctrl K"}
+            </kbd>
           )}
         </label>
 
-        <div className="no-scrollbar scroll-x -mx-5 mt-4 flex gap-2 px-5">
+        <div className="no-scrollbar scroll-x -mx-5 mt-4 flex gap-2 px-5 md:mx-0 md:px-0">
           {chips.map(([key, label, count]) => (
             <button
               key={key}
@@ -621,11 +660,13 @@ export default function Home({
             </button>
           ))}
         </div>
+        </div>
       </div>
 
-      <div data-scroll="notes" className="no-scrollbar scroll-y scroll-fill safe-px pt-4 pb-40">
+      <div data-scroll="notes" className="no-scrollbar scroll-y scroll-fill safe-px pt-4 pb-40 md:pb-10">
+        <div className="mx-auto w-full max-w-6xl">
         {/* دو کارت خلاصهٔ بالای صفحه */}
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 gap-3 md:max-w-xl">
           <SummaryCard
             kind="todo"
             label={t("home.summaryTodo")}
@@ -650,9 +691,14 @@ export default function Home({
           </div>
         )}
 
-        {/* پشتهٔ عمودی تمام‌عرض کارت‌ها با دایرهٔ بریدگی بین هر دو کارت متوالی */}
+        {/* پشتهٔ عمودی تمام‌عرض کارت‌ها با دایرهٔ بریدگی بین هر دو کارت متوالی — روی تبلت/دسکتاپ گرید چندستونه */}
         {stack.length > 0 && (
-          <ul data-stack className="mt-3 flex flex-col gap-2.5">
+          <ul
+            data-stack
+            className={`mt-3 flex flex-col gap-2.5 md:mt-4 md:grid md:gap-4 ${
+              split ? "md:grid-cols-2 lg:grid-cols-1 lg:gap-3" : "md:grid-cols-2 lg:gap-5 xl:grid-cols-3"
+            }`}
+          >
             {stack.map((n, i) => {
               const next = stack[i + 1];
               return (
@@ -660,6 +706,7 @@ export default function Home({
                   <NoteCard
                     note={n}
                     look={looks.get(n.id) ?? makeLooks(sessionSeed, [n.id]).get(n.id)!}
+                    selected={selectedId === n.id}
                     onOpen={() => onOpen(n.id)}
                     onUpdate={(p) => onUpdate(n.id, p)}
                     onMenu={() => {
@@ -679,9 +726,13 @@ export default function Home({
             {q ? t("home.emptyNoMatch") : filter === "archived" ? t("home.emptyArchived") : t("home.emptyNone")}
           </p>
         )}
+        </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-black via-black/85 to-transparent pt-10 pb-4">
+      <div
+        data-fab="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center bg-gradient-to-t from-black via-black/85 to-transparent pt-10 pb-4 md:hidden"
+      >
         <div
           className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/10 bg-white/10 p-2 backdrop-blur-xl"
           dir="ltr"
@@ -715,7 +766,7 @@ export default function Home({
 
       {menuNote && menuView !== "reminder" && (
         <Sheet label={t("home.cardMenu")} onClose={closeMenu}>
-          <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-white/15" />
+          <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-white/15 md:hidden" />
 
           {menuView === "delete" ? (
             <div>

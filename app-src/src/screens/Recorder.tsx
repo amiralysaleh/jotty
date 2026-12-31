@@ -187,6 +187,17 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
     onCancel();
   }, [onCancel, phase]);
 
+  // Escape روی دسکتاپ ضبط را لغو می‌کند (همان منطق دکمهٔ لغو؛ در حین ذخیره نادیده گرفته می‌شود)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      void cancel();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [cancel]);
+
   /** رد کردن سریع از پاس دوم: همین متن فعلی/پیش‌نمایش را بردار و برو ویرایشگر */
   const skipRefine = useCallback(() => {
     if (phase !== "refining" || !skipReady || skipRef.current) return;
@@ -300,15 +311,14 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
 
   return (
     <div
+      data-recorder="true"
       data-phase={phase}
-      className="rise absolute inset-0 z-30 flex flex-col bg-black"
-      style={{
-        paddingTop: "calc(var(--sat) + 16px)",
-        paddingBottom: "calc(var(--sab) + 16px)",
-        paddingLeft: "calc(1.25rem + var(--sal))",
-        paddingRight: "calc(1.25rem + var(--sar))",
-      }}
+      className="rise absolute inset-0 z-30 flex bg-black md:items-center md:justify-center md:bg-black/85 md:p-6 md:backdrop-blur-[2px]"
     >
+      <div
+        data-recorder-card
+        className="flex min-h-0 w-full flex-1 flex-col rounded-none bg-black pt-[calc(var(--sat)_+_16px)] pb-[calc(var(--sab)_+_16px)] pl-[calc(1.25rem_+_var(--sal))] pr-[calc(1.25rem_+_var(--sar))] md:max-h-[86dvh] md:max-w-2xl md:flex-none md:overflow-hidden md:rounded-[32px] md:border md:border-[#242424] md:bg-[#070707] md:pt-6 md:pb-6 md:pl-6 md:pr-6 md:shadow-2xl"
+      >
       <div className="flex items-center justify-between gap-2">
         <button
           onClick={() => void cancel()}
@@ -388,7 +398,7 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
 
       <div
         ref={boxRef}
-        className="no-scrollbar scroll-y scroll-fill mt-3 rounded-[28px] bg-[#F8F0D2] p-5 text-[#211c0a]"
+        className="no-scrollbar scroll-y scroll-fill mt-3 rounded-[28px] bg-[#F8F0D2] p-5 text-[#211c0a] md:max-h-[min(38dvh,340px)]"
       >
         {err && (
           <div role="alert" className="mb-4 rounded-2xl bg-[#f8a01c] p-4 text-sm leading-7 text-black">
@@ -494,6 +504,7 @@ export default function Recorder({ pack, lang, settings, onLangChange, appending
             <Check size={26} strokeWidth={3} />
           </button>
         </div>
+      </div>
       </div>
     </div>
   );

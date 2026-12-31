@@ -48,7 +48,7 @@ export default function InstallGuide({ mode, onClose, onNever, onInstalled }: Pr
 
   return (
     <Sheet label={t("install.label")} onClose={onClose} className="!bg-[#1b1b1b]">
-      <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-white/15" />
+      <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-white/15 md:hidden" />
       <div className="flex items-center gap-3">
         <Mascot size={72} state="idle" mood="happy" />
         <div className="min-w-0 flex-1">

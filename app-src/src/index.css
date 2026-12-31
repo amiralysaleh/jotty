@@ -191,6 +191,34 @@ button:disabled {
   padding-right: calc(1.25rem + var(--sar));
 }
 
+/* ---------- تبلت/دسکتاپ (md+): تنفس بیشتر حاشیه‌های افقی ---------- */
+@media (min-width: 768px) {
+  .safe-px {
+    padding-left: calc(1.5rem + var(--sal));
+    padding-right: calc(1.5rem + var(--sar));
+  }
+}
+@media (min-width: 1024px) {
+  .safe-px {
+    padding-left: calc(2rem + var(--sal));
+    padding-right: calc(2rem + var(--sar));
+  }
+}
+
+/* در تبلت/دسکتاپ شیت‌ها به‌صورت دیالوگ مرکزی با انیمیشن pop باز می‌شوند، نه بالا آمدن از پایین */
+@media (min-width: 768px) {
+  .sheet-dialog.rise {
+    animation-name: pop;
+  }
+}
+
+/* در نمای دوپنلی دسکتاپ (split-view)، ویرایشگر بدون انیمیشن ورود کنار لیست می‌نشیند */
+@media (min-width: 1024px) {
+  .editor-split {
+    animation: none !important;
+  }
+}
+
 .wave {
   animation: wave 0.8s ease-in-out infinite alternate;
   transition: height 0.2s;

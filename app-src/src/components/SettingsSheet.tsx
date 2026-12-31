@@ -286,7 +286,7 @@ export default function SettingsSheet(props: Props) {
   const cachedCount = packs.filter((p) => cached.has(p.gzName)).length;
 
   return (
-    <Sheet label={t("settings.title")} onClose={onClose} className="!p-0">
+    <Sheet label={t("settings.title")} onClose={onClose} className="!p-0" size="xl">
       <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-[#1b1b1b]/95 px-6 pb-3 pt-5 backdrop-blur">
         <h2 className="text-lg font-extrabold">{t("settings.title")}</h2>
         <button onClick={onClose} aria-label={t("settings.closeAria")} className="btn-round bg-white/10">

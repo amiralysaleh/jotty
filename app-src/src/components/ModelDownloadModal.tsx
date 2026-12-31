@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Download, LoaderCircle, Upload, X } from "lucide-react";
 import Mascot from "./Mascot";
 import Portal from "./Portal";
@@ -19,6 +19,15 @@ const BUSY = ["connecting", "downloading", "verifying", "reading", "storing", "l
 
 export default function ModelDownloadModal({ pack, dl, onStart, onClose, onImport }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      e.preventDefault();
+      onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
   const busy = !!dl && BUSY.includes(dl.phase);
   const done = dl?.phase === "done";
   const error = dl?.phase === "error" ? dl.error || t("mdl.failedDefault") : "";

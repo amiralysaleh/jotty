@@ -30,6 +30,8 @@ import type { ColorKey, Note } from "../lib/types";
 interface Props {
   note: Note;
   startEditing: boolean;
+  /** نمای دوپنلی دسکتاپ (lg+): ویرایشگر کنار لیست می‌نشیند، نه روی آن */
+  split?: boolean;
   onBack: () => void;
   onUpdate: (p: Partial<Note>) => void;
   onDelete: () => void;
@@ -112,7 +114,7 @@ function useAudioPlayer(audioId: string | null) {
   return { hasAudio, playing, toggle };
 }
 
-export default function Editor({ note, startEditing, onBack, onUpdate, onDelete, onDictate, toast }: Props) {
+export default function Editor({ note, startEditing, split = false, onBack, onUpdate, onDelete, onDictate, toast }: Props) {
   const { dir } = useI18n();
   const [editing, setEditing] = useState(startEditing);
   const [marking, setMarking] = useState(false);
@@ -161,7 +163,14 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
   const reminderTitle = note.title.trim() || autoTitle(note.body) || t("reminder.default");
 
   return (
-    <div className="slide absolute inset-0 z-10 flex flex-col overflow-hidden text-[#1c1a12]" style={{ background: tone.paper }}>
+    <div
+      data-editor="true"
+      data-split={split ? "true" : "false"}
+      className={`slide absolute inset-0 z-10 flex flex-col overflow-hidden text-[#1c1a12] ${
+        split ? "editor-split lg:static lg:z-auto lg:min-h-0 lg:min-w-0 lg:flex-1" : ""
+      }`}
+      style={{ background: tone.paper }}
+    >
       {/* هدر ویرایشگر: پس‌زمینهٔ غیرشفاف هم‌رنگ کاغذ یادداشت تا متن/عنوان موقع اسکرول
           پشت دکمه‌ها قاطی و ناخوانا نشود. */}
       <div
@@ -228,6 +237,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
           scrollPaddingBottom: "24px",
         }}
       >
+        <div className="mx-auto w-full max-w-3xl">
         <div className="flex items-center gap-2 text-xs text-black/50">
           <span className="grid size-10 place-items-center rounded-xl" style={{ background: tone.bg, color: tone.ink }}>
             <CategoryIcon category={note.category} />
@@ -386,6 +396,7 @@ export default function Editor({ note, startEditing, onBack, onUpdate, onDelete,
         {marking && !editing && !note.isList && (
           <p className="mt-4 text-xs text-black/50">{t("editor.markHint")}</p>
         )}
+        </div>
       </div>
 
       {/* نوار ابزار پایین: چسبیده به لبهٔ پایین صفحه؛ هنگام باز بودن کیبورد دقیقاً بالای کیبورد
